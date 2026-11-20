@@ -1,0 +1,181 @@
+name: Release
+
+# CutWorks. A v* tag (e.g. v0.4.0) builds it for Windows and makes a GitHub release with the changelog section as its notes,
+# CutWorks.zip (one CutWorks/ folder holding CutWorks.exe), CutWorks.zip.sha256, and the setup program with its parts.
+# BaseWorks installs and updates CutWorks from these releases and checks the download against the .sha256 file; CutWorks
+# itself never checks for updates.
+# ffmpeg isn't in git (vendor/ is ignored): the build downloads the gyan.dev 9.0.1 full_build-shared that scripts/package.js
+# takes from vendor/ffmpeg, pinned by version and SHA-256, and stops if it lacks the whisper filter (CutWorks' transcription).
+# The setup program and its parts (scripts/release.js): CutWorks-Setup.exe, manifest.json and the runtime, ffmpeg and app
+# zips it downloads from releases/latest/download/.
+# Versions: major = big features or overhauls, minor = features, patch = bug fixes. The tag must match package.json, and
+# CHANGELOG.md must have a "## <version>" section: it is the release notes and the app's What's new.
+# To publish an existing tag again (e.g. after a failed upload): Actions → Release → Run workflow, with the tag.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build and publish again, e.g. v0.4.0'
+        required: true
+
+# Publishes go out one at a time and in order.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        # The tag is the version: v1.2.3 must match package.json's 1.2.3, and the changelog must say what's in it.
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = $env:TAG
+          if ($tag -ne "v$version") { throw "Tag $tag does not match package.json version $version (expected v$version)." }
+          $text = Get-Content CHANGELOG.md -Raw
+          $m = [regex]::Match($text, "(?ms)^## $([regex]::Escape($version))\b[^\n]*\n(.*?)(?=^## |\z)")
+          if (-not $m.Success -or -not $m.Groups[1].Value.Trim()) { throw "CHANGELOG.md has no '## $version' section." }
+          New-Item -ItemType Directory -Force out | Out-Null
+          $notes = $m.Groups[1].Value.Trim() + "`n`n" + 'Download CutWorks.zip, unzip it and run CutWorks\CutWorks.exe (or install it with BaseWorks, or with CutWorks-Setup.exe). CutWorks.zip.sha256 holds the SHA-256 of the zip. The build is not code-signed, so Windows SmartScreen may warn: choose More info, then Run anyway.'
+          $notes | Set-Content -Encoding utf8 out/release-notes.md
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "CutWorks $version"
+
+      - name: Install
+        run: npm ci
+
+      - name: ffmpeg
+        shell: pwsh
+        # The same build as vendor/ffmpeg on the developer's PC (ffmpeg 9.0.1-full_build-www.gyan.dev, shared), from gyan.dev's
+        # GitHub releases. To move to a newer build, change both lines and check its whisper filter.
+        env:
+          FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/9.0.1/ffmpeg-9.0.1-full_build-shared.zip
+          FFMPEG_SHA256: 6fd54b3b4f49117a307877b570f5e1659090f178973298658b41f5c559b5b5ab
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest $env:FFMPEG_URL -OutFile $zip
+          $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sha -ne $env:FFMPEG_SHA256) { throw "The ffmpeg download's SHA-256 is $sha, not $env:FFMPEG_SHA256." }
+          # One folder inside (ffmpeg-9.0.1-full_build-shared/: bin, LICENSE, README.txt, ...) becomes vendor/ffmpeg.
+          $unpack = "$PWD/vendor/ffmpeg-unpack"
+          Remove-Item $unpack, vendor/ffmpeg -Recurse -Force -ErrorAction SilentlyContinue
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpack)
+          $top = @(Get-ChildItem $unpack -Directory)
+          if ($top.Count -ne 1) { throw "Expected one folder in the ffmpeg zip." }
+          Move-Item $top[0].FullName vendor/ffmpeg
+          Remove-Item $unpack -Recurse -Force
+          & vendor/ffmpeg/bin/ffmpeg.exe -hide_banner -version | Select-Object -First 1
+          $filters = (& vendor/ffmpeg/bin/ffmpeg.exe -hide_banner -filters) -join "`n"
+          if ($filters -notmatch '(?m)^\s*\S+\s+whisper\s') { throw "This ffmpeg has no whisper filter." }
+          "whisper filter: present"
+
+      - name: Package
+        shell: pwsh
+        # dist/CutWorks and its zip (scripts/package.js; build/icon.ico is in git). CutWorks.zip.sha256 is the zip's SHA-256
+        # in lowercase hex, two spaces and the file name (sha256sum format).
+        run: |
+          node scripts/package.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item dist/CutWorks.zip out/CutWorks.zip
+          $sha = (Get-FileHash out/CutWorks.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText("$PWD/out/CutWorks.zip.sha256", "$sha  CutWorks.zip`n")
+          Get-Item out/CutWorks.zip, out/CutWorks.zip.sha256 | Select-Object Name, Length
+          "sha256 $sha"
+
+      - name: Check the zip
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        # What BaseWorks unpacks (one CutWorks folder holding CutWorks.exe) and what CutWorks needs: the welcome tour,
+        # What's new, the AI agents' bridge, the tool list Works Connector shows before CutWorks has run with agents, ffmpeg,
+        # and the licences (CutWorks' own and ffmpeg's). No install.json: that file marks an installed copy.
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path out/CutWorks.zip).Path)
+          try {
+            $names = @($z.Entries | ForEach-Object FullName)
+            $tops = @($names | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique)
+            if ($tops.Count -ne 1 -or $tops[0] -ne 'CutWorks') { throw "The zip should hold one 'CutWorks' folder, not: $($tops -join ', ')" }
+            foreach ($f in 'CutWorks.exe', 'resources/app/LICENSE', 'resources/app/WELCOME.md', 'resources/app/CHANGELOG.md', 'resources/app/mcp-stdio.js', 'resources/app/agent-tools.default.json', 'resources/bin/ffmpeg.exe', 'resources/bin/FFMPEG-LICENSE.txt') {
+              if ($names -notcontains "CutWorks/$f") { throw "The zip has no CutWorks/$f" }
+            }
+            if ($names -contains 'CutWorks/install.json') { throw 'The zip holds an install.json' }
+            $exe = Join-Path $env:RUNNER_TEMP 'CutWorks-check.exe'
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($z.GetEntry('CutWorks/CutWorks.exe'), $exe, $true)
+            $vi = (Get-Item $exe).VersionInfo
+            Remove-Item $exe
+            if ($vi.ProductVersion -ne $env:VERSION -or $vi.FileVersion -ne $env:VERSION) { throw "CutWorks.exe is version $($vi.ProductVersion) (file $($vi.FileVersion)), not $env:VERSION" }
+          } finally { $z.Dispose() }
+          "CutWorks.zip: $($names.Count) entries in one CutWorks folder; CutWorks.exe is $env:VERSION"
+
+      - name: Setup program
+        # CutWorks-Setup.exe, manifest.json and the runtime, ffmpeg and app parts, cut from the build above.
+        run: node scripts/release.js --no-package
+
+      - name: GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        # A second run for the same tag replaces the files instead of failing on the existing release.
+        run: |
+          $files = @('out/CutWorks.zip', 'out/CutWorks.zip.sha256') + @(Get-ChildItem "dist/release/$env:VERSION" -File | ForEach-Object { $_.FullName })
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG @files --clobber
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            "Replaced the files on the existing $env:TAG release."
+          } else {
+            gh release create $env:TAG @files --title "CutWorks $env:VERSION" --notes-file out/release-notes.md --verify-tag
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Clean up past releases
+        # Past releases lose their files; their notes and tags stay (to roll back, run this workflow on the old tag).
+        # This release's files, drafts, newer pre-releases and builds of work not released yet stay.
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THIS_TAG: ${{ env.TAG }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          latest=$(gh api "repos/$repo/releases/latest" --jq '.tag_name + " " + .created_at') || exit 0
+          latest_tag=${latest% *}
+          latest_at=${latest#* }
+          echo "Keeping the files of $latest_tag and $THIS_TAG, drafts, newer pre-releases, and builds of work newer than $latest_tag."
+          gh api --paginate "repos/$repo/releases?per_page=100" --jq ".[] | select((.draft | not) and .created_at < \"$latest_at\" and .tag_name != \"$THIS_TAG\") | .tag_name as \$t | .assets[] | \"\(.id) \(\$t) \(.name)\"" |
+            while read -r id tag name; do
+              if gh api -X DELETE "repos/$repo/releases/assets/$id" > /dev/null; then echo "Removed $name from $tag"; else echo "::warning::Couldn't remove $name from $tag"; fi
+            done
+          gh api --paginate "repos/$repo/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.workflow_run.head_sha) \(.name)"' |
+            while read -r id sha name; do
+              # "ahead": the newest release contains this build's commit and has moved past it.
+              if [ "$(gh api "repos/$repo/compare/$sha...$latest_tag?per_page=1" --jq .status 2>/dev/null)" = ahead ]; then
+                if gh api -X DELETE "repos/$repo/actions/artifacts/$id" > /dev/null; then echo "Removed build $name ($sha)"; else echo "::warning::Couldn't remove build $name"; fi
+              fi
+            done

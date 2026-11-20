@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; script-src 'unsafe-inline'">
+<title>Install CutWorks</title>
+<!-- the editor's own stylesheet and components (top bar, pane head, sections, fields, toggles, buttons), so the installer is the app -->
+<link rel="stylesheet" href="src/styles.css">
+<style>
+  body { display: grid; grid-template-rows: var(--top-h) minmax(0, 1fr) var(--bot-h); height: 100vh; }
+  .topbar { -webkit-app-region: drag; } .topbar button, .topbar input { -webkit-app-region: no-drag; }
+  .body { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+  .section { display: grid; gap: 6px; }
+  .toggles { display: grid; gap: 5px; }
+  .toggle { -webkit-app-region: no-drag; }
+  .toggle.busy { pointer-events: none; opacity: 0.6; }
+  .bar { height: 4px; background: var(--field); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
+  #msg { min-height: 17px; } #msg.err { color: var(--off); }
+  .bottombar { display: flex; border-top: 1px solid var(--rule); justify-content: flex-end; align-items: center; gap: 6px; padding: 0 12px; }
+  .bottombar .btn { flex: none; }
+  .body { overflow-y: auto; }
+  #mhead { cursor: pointer; display: flex; align-items: center; gap: 6px; user-select: none; }
+  #mhead .sum { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+  #mlist { gap: 4px; }
+  .mrow { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; padding: 3px 0; cursor: pointer; }
+  .mrow.off { opacity: 0.55; cursor: default; }
+  .mrow input { accent-color: var(--accent); margin: 2px 0 0; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><path d="M112,0 H400 A112,112 0 0 1 512,112 V400 A112,112 0 0 1 400,512 H112 A112,112 0 0 1 0,400 V112 A112,112 0 0 1 112,0 Z" fill="#7C4DFF"/><path transform="translate(76,160)" d="M154.7,43.1 A79,79 0 1 0 154.7,148.9" fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/><path transform="translate(260,160)" d="M10,17 L56,175 L88,72 L120,175 L166,17" fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/><path d="M154,230 L194,256 L154,282 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><rect x="100" y="92" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="152" y="92" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="204" y="92" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="256" y="92" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="308" y="92" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="360" y="92" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="412" y="92" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="100" y="396" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="152" y="396" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="204" y="396" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="256" y="396" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="308" y="396" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="360" y="396" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/><rect x="412" y="396" width="24" height="24" rx="6" fill="#fff" opacity="0.9"/></svg>
+    <span><span class="brand-name">CUTWORKS</span><span class="brand-sub">INSTALLER</span></span>
+  </div>
+  <span style="flex:1"></span>
+  <button class="btn" id="close" title="Cancel and close" aria-label="Close" style="align-self:center">✕</button>
+</header>
+<div class="body">
+  <div class="pane-head"><span class="title">INSTALL</span><span class="grow"></span><span class="badge" id="ver"></span></div>
+  <div class="section">
+    <div class="section-head">INSTALL LOCATION</div>
+    <div style="display:flex;gap:6px"><input class="field" id="dir" spellcheck="false" style="flex:1"><button class="btn outline" id="browse">BROWSE...</button></div>
+    <div class="hint" id="where"></div>
+  </div>
+  <div class="section">
+    <div class="section-head">SHORTCUTS</div>
+    <div class="toggles">
+      <div class="toggle on" data-k="desktop"><span>Desktop shortcut</span><span class="state">ON</span></div>
+      <div class="toggle on" data-k="startMenu"><span>Start menu shortcut</span><span class="state">ON</span></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-head" id="mhead" title="Show or hide the AI models"><span id="chev">▸</span>AI MODELS (OPTIONAL)<span class="sum" id="msum">Checking this computer...</span></div>
+    <div id="mlist" style="display:none"></div>
+  </div>
+  <div class="section" style="border-bottom:0"><div class="bar"><i id="fill"></i></div><div class="hint" id="msg"></div></div>
+</div>
+<footer class="bottombar"><button class="btn outline" id="cancel">CANCEL</button><button class="btn primary" id="install">INSTALL</button></footer>
+<script>
+  const $ = id => document.getElementById(id), dir = $('dir'), msg = $('msg'), opt = { desktop: true, startMenu: true };
+  const where = () => { const d = dir.value.trim(); $('where').textContent = d ? 'Installs to ' + (/[\\/]cutworks[\\/]?$/i.test(d) ? d.replace(/[\\/]+$/, '') : d.replace(/[\\/]+$/, '') + '\\CutWorks') : 'Choose a folder.'; };
+  installer.defaults().then(d => { dir.value = d.dir; $('ver').textContent = 'v' + d.version; where(); });
+  dir.addEventListener('input', where);
+  for (const t of document.querySelectorAll('.toggle')) t.onclick = () => { const k = t.dataset.k; opt[k] = !opt[k]; t.classList.toggle('on', opt[k]); t.querySelector('.state').textContent = opt[k] ? 'ON' : 'OFF'; };
+  $('browse').onclick = async () => { const d = await installer.browse(dir.value); if (d) { dir.value = d; where(); } };
+  $('cancel').onclick = $('close').onclick = () => installer.cancel();
+  installer.onProgress((done, total, text) => { $('fill').style.width = (total ? done / total * 100 : 0).toFixed(1) + '%'; msg.className = 'hint'; msg.textContent = text; });
+  /* AI models (src/models.js): the ones this computer can run start ticked and download after the copy; ones it can't are greyed with
+     the reason; ones already here stay. Any left out can be downloaded later from their tool. */
+  const mods = []; let open = false, locked = false;
+  const size = mb => mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : mb < 1 ? mb + ' MB' : Math.round(mb) + ' MB';
+  async function checkModels() {
+    let gpu = 'none';
+    try { const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); if (a) { if ((a.info && a.info.isFallbackAdapter) || a.isFallbackAdapter) gpu = 'software'; else { (await a.requestDevice()).destroy(); gpu = 'ok'; } } } catch (e) { gpu = 'none'; }
+    mods.splice(0, mods.length, ...(await installer.models(gpu)).map(m => ({ ...m, on: !m.why && !m.installed }))); renderModels();
+  }
+  function renderModels() {
+    const pick = mods.filter(m => m.on), mb = pick.reduce((s, m) => s + m.mb, 0), list = $('mlist');
+    $('msum').textContent = pick.length ? `${pick.length} of ${mods.length} to download, ${size(mb)}` : 'None to download';
+    $('chev').textContent = open ? '▾' : '▸'; list.style.display = open ? 'grid' : 'none';
+    list.replaceChildren(...mods.map(m => {
+      const row = document.createElement('label'), cb = document.createElement('input'), text = document.createElement('span'), name = document.createElement('div'), sub = document.createElement('div');
+      row.className = 'mrow' + (m.why ? ' off' : ''); cb.type = 'checkbox'; cb.checked = m.on || m.installed; cb.disabled = locked || !!m.why || m.installed; cb.onchange = () => { m.on = cb.checked; renderModels(); };
+      name.textContent = `${m.name}  ·  ${m.tools}`; sub.className = 'hint'; sub.textContent = m.installed ? 'Already installed' : m.why || `${size(m.mb)}  ·  ${m.licence}${m.note ? '  ·  ' + m.note : ''}`;
+      text.append(name, sub); row.append(cb, text); return row; }),
+      Object.assign(document.createElement('div'), { className: 'hint', textContent: 'They download after CutWorks is copied. Any you leave out can be downloaded later from its tool.' }));
+  }
+  $('mhead').onclick = () => { open = !open; renderModels(); };
+  checkModels();
+  const busy = on => { locked = on; for (const b of document.querySelectorAll('button, input')) b.disabled = on; for (const t of document.querySelectorAll('.toggle')) t.classList.toggle('busy', on); if (!on) renderModels(); };
+  $('install').onclick = async () => {
+    busy(true); msg.className = 'hint'; msg.textContent = 'Starting...';
+    const r = await installer.install({ dir: dir.value.trim(), ...opt, models: mods.filter(m => m.on).map(m => m.key) });
+    if (r && r.error) { busy(false); msg.className = 'hint err'; msg.textContent = r.error; $('fill').style.width = '0'; }
+    else { msg.textContent = r.failed && r.failed.length ? `Installed. Not downloaded: ${r.failed.join(', ')} (their tools will offer the download). Opening CutWorks...` : 'Installed. Opening CutWorks...'; }
+  };
+</script>
+</body>
+</html>

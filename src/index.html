@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file: 'unsafe-inline'; font-src data: file:; img-src 'self' file: data: blob: bfmedia:; media-src file: data: blob: bfmedia:; connect-src 'self' file: data: blob: bfmedia:">
+<title>CutWorks - Video editor</title>
+<link rel="stylesheet" href="../node_modules/@fontsource/roboto-condensed/400.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/roboto-condensed/600.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/roboto-condensed/700.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/roboto-mono/400.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/roboto-mono/500.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/schibsted-grotesk/400.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/schibsted-grotesk/500.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/schibsted-grotesk/600.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/schibsted-grotesk/700.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/schibsted-grotesk/800.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/spline-sans-mono/400.css">
+<link rel="stylesheet" href="../node_modules/@fontsource/spline-sans-mono/500.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <aside class="spine" aria-label="CutWorks">
+    <div class="brand"><svg class="app-icon" viewBox="0 0 512 512" width="32" height="32" role="img" aria-label="CutWorks"><defs><linearGradient id="spine-hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.12"/></linearGradient></defs><path d="M112,0 H400 A112,112 0 0 1 512,112 V400 A112,112 0 0 1 400,512 H112 A112,112 0 0 1 0,400 V112 A112,112 0 0 1 112,0 Z" fill="#7C4DFF"/><path d="M112,0 H400 A112,112 0 0 1 512,112 V400 A112,112 0 0 1 400,512 H112 A112,112 0 0 1 0,400 V112 A112,112 0 0 1 112,0 Z" fill="url(#spine-hl)"/><path transform="translate(76.0,160)" d="M154.7,43.1 A79.0,79.0 0 1 0 154.7,148.9" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/><path transform="translate(260.0,160)" d="M10,17.0 L56,175.0 L88,72 L120,175.0 L166,17.0" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/><path d="M154.0,230 L194.0,256 L154.0,282 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/><rect x="100" y="92" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="152" y="92" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="204" y="92" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="256" y="92" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="308" y="92" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="360" y="92" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="412" y="92" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="100" y="396" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="152" y="396" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="204" y="396" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="256" y="396" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="308" y="396" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="360" y="396" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/><rect x="412" y="396" width="24" height="24" rx="6" fill="#FFFFFF" opacity="0.9"/></svg></div>
+    <span class="spine-name">CutWorks</span>
+    <div class="switcher" id="switcher" aria-label="Works apps"></div>
+    <div class="utils" id="utils"></div>
+  </aside>
+  <header class="topbar">
+    <nav class="tabs" id="page-tabs" aria-label="Pages"></nav>
+    <div class="reads">
+      <div class="readout shrink"><span class="cap">Project</span><span class="val" id="ro-project">Untitled</span></div>
+      <div class="readout shrink"><span class="cap">Timeline</span><span class="val" id="ro-timeline">Timeline 1</span></div>
+      <div class="readout"><span class="cap">Format</span><span class="val" id="ro-format">1920 1080 30</span></div>
+      <div class="readout"><span class="cap">Timecode</span><span class="val" id="ro-tc">01:00:00:00</span></div>
+    </div>
+    <button type="button" class="search" id="search-btn" title="Search commands (Ctrl+K)"><span>Search commands</span><kbd>Ctrl K</kbd></button>
+  </header>
+  <div class="fbar" id="toolbar">
+    <div class="tg" id="tb-file"></div>
+    <span class="grow"></span>
+    <div class="panes"><span class="lab">Panels</span><span id="panel-tabs" style="display:contents"></span></div>
+  </div>
+  <main id="page-root"></main>
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
+<div id="popups"></div>
+<div class="toast" id="toast" hidden></div>
+<script src="models.js"></script>
+<script src="opening.js"></script>
+<script src="core.js"></script>
+<script src="grade.js"></script>
+<script src="viewer.js"></script>
+<script src="effects.js"></script>
+<script src="stabilize.js"></script>
+<script src="transcribe.js"></script>
+<script src="mcp.js"></script>
+<script src="timeline.js"></script>
+<script src="interchange.js"></script>
+<script src="graphics.js"></script>
+<script src="pages-media.js"></script>
+<script src="pages-edit.js"></script>
+<script src="curves.js"></script>
+<script src="audiofx.js"></script>
+<script src="ai.js"></script>
+<script src="pages-color.js"></script>
+<script src="pages-audio.js"></script>
+<script src="pages-deliver.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>
