@@ -24,7 +24,7 @@
   let opening = { kind: 'none' };
   try { const c = await host.changelog(), seen = App.seenVersion(); opening = { ...c, seen, kind: Opening.kind(seen, c.version) }; } catch (e) { console.warn('changelog', e); }
   if (opening.kind === 'tour') await App.welcomeTour(Opening.steps(opening.welcome), opening.version);
-  if (!tools.ffmpeg || !tools.ffprobe) popup('FFmpeg not found', el('p', { style: 'margin:0;color:var(--muted)' }, 'CutWorks uses ffmpeg and ffprobe for import and rendering. Install ffmpeg and make sure it is on PATH, or set WORKS_FFMPEG and WORKS_FFPROBE to their full paths, then restart.'));
+  if (!tools.ffmpeg || !tools.ffprobe) popup('FFmpeg not found', el('p', { style: 'margin:0;color:var(--muted)' }, 'ClipWorks uses ffmpeg and ffprobe for import and rendering. Install ffmpeg and make sure it is on PATH, or set WORKS_FFMPEG and WORKS_FFPROBE to their full paths, then restart.'));
   if (tools.ffmpeg && App.recent().length && !startFile) App.projectManager(); // start at the project manager when there are recent projects
   // what this computer can run, told once (and when the hardware changes); then, once that is closed, what's new in this version
   AI.notice().catch(e => console.warn('system check', e))

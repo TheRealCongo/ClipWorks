@@ -1,4 +1,4 @@
-// Checks what CutWorks shows when it opens, without the app:   node qa/welcome-check.mjs
+// Checks what ClipWorks shows when it opens, without the app:   node qa/welcome-check.mjs
 // The rule and the two texts (src/opening.js, WELCOME.md, CHANGELOG.md), and someone's opens played through the rule with the
 // version record as the page keeps it (closing the tour or What's new records the running version). The tour card itself is
 // checked in the app by qa/cases/ch01.mjs (1-24).

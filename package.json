@@ -1,13 +1,13 @@
 {
-  "name": "cutworks",
-  "productName": "CutWorks",
+  "name": "clipworks",
+  "productName": "ClipWorks",
   "version": "0.4.0",
-  "description": "CutWorks: a non-linear video editor for Windows (Electron + ffmpeg), one of the Works apps.",
+  "description": "ClipWorks: a non-linear video editor for Windows (Electron + ffmpeg), one of the Works apps.",
   "license": "MIT",
   "main": "main.js",
   "private": true,
   "works": {
-    "updates": "TheRealCongo/CutWorks"
+    "updates": "TheRealCongo/ClipWorks"
   },
   "scripts": {
     "start": "electron ."

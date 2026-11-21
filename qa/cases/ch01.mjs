@@ -75,7 +75,7 @@ export default {
       t.expect(s.bins.join() === 'Master' && s.markers === 0, `Bins ${s.bins}, markers ${s.markers}`);
     }],
     ['1-19', 'Save (Ctrl+S) and open (Ctrl+O)', async t => {
-      const file = path.join(t.runDir, 'qa-save.cutworks'); fs.rmSync(file, { force: true });
+      const file = path.join(t.runDir, 'qa-save.clipworks'); fs.rmSync(file, { force: true });
       await t.key('m'); t.note('dialog answered: ' + await t.answerDialogs({ save: file }));
       await t.key('ctrl+s'); await wait(800);
       t.expect(fs.existsSync(file), 'Ctrl+S wrote no project file'); t.expect((await t.ev('App.project.name')) === 'qa-save', `The project took the name ${await t.ev('App.project.name')}`);
@@ -88,8 +88,8 @@ export default {
       await t.page('Edit'); await drop(t, sample(t, 'ball.png'));
       const dir = path.join(t.runDir, 'archive'); fs.mkdirSync(dir, { recursive: true }); await t.answerDialogs({ open: [dir] });
       await t.click(BTN('Project manager')); await t.click(BTN('Export archive...')); await wait(3000);
-      const made = fs.readdirSync(dir).find(f => f.endsWith('.cutworks-archive'));
-      t.expect(made, 'No .cutworks-archive folder was made'); t.expect(fs.existsSync(path.join(dir, made, 'media')), 'The archive has no media folder');
+      const made = fs.readdirSync(dir).find(f => f.endsWith('.clipworks-archive'));
+      t.expect(made, 'No .clipworks-archive folder was made'); t.expect(fs.existsSync(path.join(dir, made, 'media')), 'The archive has no media folder');
       await t.closePopups();
     }],
     ['1-21', 'Closing with unsaved changes asks first', async t => {
@@ -135,7 +135,7 @@ export default {
       try {
         await d2.start(); await wait(500);
         const v = await d2.ev(`host.changelog().then(c => c.version)`), first = await titles(), s1 = await step();
-        t.expect(first.some(x => /Welcome to CutWorks/.test(x)) && !first.some(x => /What's new|System check/.test(x)) && (await seen()) === null, `First start: popups ${JSON.stringify(first)}, last seen ${await seen()}`);
+        t.expect(first.some(x => /Welcome to ClipWorks/.test(x)) && !first.some(x => /What's new|System check/.test(x)) && (await seen()) === null, `First start: popups ${JSON.stringify(first)}, last seen ${await seen()}`);
         t.expect(s1 && /^1 of [5-7]$/.test(s1.count) && s1.buttons.join() === 'Skip tour,Next', `Tour step 1: ${JSON.stringify(s1)}`);
         t.note('tour step 1: ' + await d2.shot('welcome-tour-step-1'));
         await d2.popupButton('Next'); const s2 = await step(); t.expect(s2 && /^2 of /.test(s2.count) && s2.buttons.join() === 'Skip tour,Back,Next', `Tour step 2: ${JSON.stringify(s2)}`);
@@ -151,14 +151,14 @@ export default {
         t.expect(!(await step()) && (await seen()) === v, `Get started recorded ${v}: last seen ${await seen()}`); await d2.closePopups();
         // an older recorded version: What's new once, not the tour
         await d2.ev(`localStorage.setItem('bf.lastSeenVersion', '0.1.4'), 1`); await reload();
-        p = await d2.popup(); t.expect(p && /What's new in CutWorks/.test(p.title) && p.text.length > 20 && !(await titles()).some(x => /Welcome/.test(x)), `After an update from 0.1.4: ${JSON.stringify(p)}`);
+        p = await d2.popup(); t.expect(p && /What's new in ClipWorks/.test(p.title) && p.text.length > 20 && !(await titles()).some(x => /Welcome/.test(x)), `After an update from 0.1.4: ${JSON.stringify(p)}`);
         await d2.popupButton('Got it'); t.expect((await seen()) === v, 'Got it did not record the version');
         await reload(); p = await titles(); t.expect(!p.some(x => /What's new|Welcome/.test(x)), `What's new showed twice for one version: ${JSON.stringify(p)}`);
       } finally { await d2.stop(); }
     }, { timeout: 150000 }],
     ['1-26', 'Single instance: a second start with the same settings folder quits at once; its project file opens in the first window', async t => {
       await t.ev('App.dirty = false'); await t.closePopups(); const proj = JSON.parse(await t.ev('JSON.stringify(App.project)')); proj.name = 'From a second start';
-      const file = path.join(t.runDir, 'second-start.cutworks'); fs.writeFileSync(file, JSON.stringify(proj));
+      const file = path.join(t.runDir, 'second-start.clipworks'); fs.writeFileSync(file, JSON.stringify(proj));
       const { spawn } = await import('node:child_process');
       const exe = path.join(process.cwd(), 'node_modules', 'electron', 'dist', 'electron.exe');
       const p2 = spawn(exe, ['.', `--user-data-dir=${path.join(t.runDir, 'userdata')}`, file], { cwd: process.cwd(), stdio: 'ignore', windowsHide: true, env: { ...process.env, WORKS_QA_HIDDEN: '1', BF_MCP_PORT: '47890' } });
@@ -171,7 +171,7 @@ export default {
     }],
     ['1-27', 'Spine: switcher (no program started), Ctrl K command list, and the three themes', async t => {
       await t.ev(`App.Theme.apply('theme')`); const sw = await t.ev(`[...document.querySelectorAll('#switcher button')].map(b => b.title + ':' + b.textContent)`);
-      t.expect(sw.join() === 'BaseWorks:Ba,CutWorks:Cu,RoadWorks:Ro,VoxWorks:Vo,CapWorks:Ca,LeafWorks:Le', 'Switcher buttons: ' + sw.join());
+      t.expect(sw.join() === 'BaseWorks:Ba,ClipWorks:Cl,RoadWorks:Ro,VoxWorks:Vo,CapWorks:Ca,LeafWorks:Le', 'Switcher buttons: ' + sw.join());
       t.expect((await t.ev(`getComputedStyle(document.querySelector('.spine')).backgroundColor`)) === 'rgb(124, 77, 255)', 'The spine is not #7C4DFF');
       await t.click(BTN('RoadWorks')); // a test copy never starts another program: it says so
       t.expect(/Install BaseWorks/.test(await t.toast()), 'The switcher showed: ' + (await t.toast()));

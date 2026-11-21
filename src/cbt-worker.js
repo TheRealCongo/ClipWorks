@@ -1,7 +1,7 @@
-/* Chatterbox-Turbo speaks here, on a thread of its own, so CutWorks' window stays usable while a line is made (the first line also
+/* Chatterbox-Turbo speaks here, on a thread of its own, so ClipWorks' window stays usable while a line is made (the first line also
    loads 1.4 GB of model onto the graphics card, which took the window away for a minute when it ran on the page). The page (ai.js
    speakChatterbox) does the checks, the reference clip and the tokens, then posts one 'speak' job: the runtime's folder, each model
-   file's URL (CutWorks' media scheme, so the catalogue's files and nothing else), the constants, the text's token ids and the voice as
+   file's URL (ClipWorks' media scheme, so the catalogue's files and nothing else), the constants, the text's token ids and the voice as
    24 kHz samples. This worker answers with 'phase' (loading, voice, speaking, decoding), one 'step' per speech token, then 'done' with
    the samples, or 'error'. A 'stop' message ends the line at the next token. The model sessions stay loaded for the next line. */
 'use strict';

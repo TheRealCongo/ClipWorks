@@ -13,7 +13,7 @@ if (!original || !fs.existsSync(original)) { console.error('Give --media=<a long
 // the checks only ever see a working copy, made once, so nothing they do can change the original file
 const media = path.join(ROOT, 'qa-runs', '_media', path.basename(original));
 if (!fs.existsSync(media) || fs.statSync(media).size !== fs.statSync(original).size) { fs.mkdirSync(path.dirname(media), { recursive: true }); console.log('copying the media to', media); fs.copyFileSync(original, media); }
-const models = arg('models') || path.join(process.env.APPDATA || '', 'CutWorks', 'models');
+const models = arg('models') || path.join(process.env.APPDATA || '', 'ClipWorks', 'models');
 const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
 const runDir = arg('out') || path.join(ROOT, 'qa-runs', stamp);
 
@@ -24,7 +24,7 @@ const results = [];
 const save = () => {
   fs.writeFileSync(path.join(runDir, 'results.json'), JSON.stringify(results, null, 1));
   const n = s => results.filter(r => r.status === s).length;
-  const lines = [`# CutWorks QA run ${stamp}`, '', `Media: a working copy of ${original}`, '',
+  const lines = [`# ClipWorks QA run ${stamp}`, '', `Media: a working copy of ${original}`, '',
     `**${n('pass')} passed, ${n('fail')} failed, ${n('needs-you')} need you, ${n('skip')} skipped** (${results.length} checks)`, ''];
   for (const ch of [...new Set(results.map(r => r.chapter))]) {
     lines.push(`## ${ch}`, '', '| Para | Check | Result | Notes |', '| --- | --- | --- | --- |');

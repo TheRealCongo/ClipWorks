@@ -1,5 +1,5 @@
 // Renders build/icon.svg into the app icon: build/icon.png (256) and build/icon.ico (16 to 256). package.js writes the .ico
-// into CutWorks.exe and ships it for the window; release.js gives it to the setup program.
+// into ClipWorks.exe and ships it for the window; release.js gives it to the setup program.
 // Uses npm's Electron, so the SVG renders exactly as Chromium draws it (the icon is drawn with strokes only, no font).
 // Run from the project folder after changing the SVG: node_modules\electron\dist\electron.exe scripts\make-icon.js
 'use strict';

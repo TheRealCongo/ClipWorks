@@ -238,7 +238,7 @@ export default {
       await drop(t, [src]); const id = await t.ev(`App.project.media.find(m => m.name === 'caps.png').id`);
       const cid = JSON.parse((await agentCall(t, 'place_clips', { items: [{ mediaId: id, mode: 'overwrite', frame: 0 }] })).content[0].text).clips[0];
       await agentCall(t, 'update_clips', { clips: [{ id: cid, dur: 180 }] });
-      const LONG = 'This caption is far too long to fit on one line across the picture, so CutWorks has to break it into several lines that stay inside the frame, with a margin on both sides, instead of running off the left and right edges where nobody can read it.';
+      const LONG = 'This caption is far too long to fit on one line across the picture, so ClipWorks has to break it into several lines that stay inside the frame, with a margin on both sides, instead of running off the left and right edges where nobody can read it.';
       await agentCall(t, 'add_subtitles', { captions: [{ start: 0, end: 60, text: LONG }, { start: 60, end: 120, text: 'Two lines\nby hand' }, { start: 120, end: 180, text: 'One line' }] });
       // what a caption covers: the pixels off the picture's level (its box darkens the picture, its words are white), as a box
       const area = (px, W, H, off) => { let x0 = W, x1 = -1, y0 = H, y1 = -1; for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (off(px, yy * W + xx)) { x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); } return { x0, x1, y0, y1, h: y1 - y0 + 1 }; };

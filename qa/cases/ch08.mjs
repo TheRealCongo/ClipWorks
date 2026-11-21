@@ -44,7 +44,7 @@ export default {
       t.expect((await t.ev('App.tl().clips.length')) > n, 'Placing a sound added no clip'); await t.click(BTN('Sounds'));
     }],
     ['8-13', 'Text to speech: preview and add', async t => {
-      await t.click(BTN('Speech')); await t.click(`document.querySelector('#popups textarea')`); await t.type('CutWorks test line.');
+      await t.click(BTN('Speech')); await t.click(`document.querySelector('#popups textarea')`); await t.type('ClipWorks test line.');
       await t.popupButton('Preview'); t.expect(await t.waitFor(`/Preview below/.test((document.querySelector('#popups .popup') || {}).textContent || '')`, 120000, 1000), 'Preview made no speech');
       const n = await t.ev('App.tl().clips.length'); await t.popupButton('Add at playhead'); await wait(1500); t.expect((await t.ev('App.tl().clips.length')) > n, 'Add at playhead added nothing'); await t.closePopups();
     }, { timeout: 150000 }],

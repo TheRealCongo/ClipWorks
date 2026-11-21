@@ -1,5 +1,5 @@
 // MCP tools: what an AI agent (any MCP client, connected to the app's local MCP server in main.js) can read and do in the open project.
-// This is how CutWorks offers its assistant jobs (script assembly, multicam switching, mix levels,
+// This is how ClipWorks offers its assistant jobs (script assembly, multicam switching, mix levels,
 // people and keyword bins, shot matching): the assistant reads frames, transcripts and sound levels, then edits through these tools.
 // Every edit goes through App.commit, so it undoes like any other.
 'use strict';

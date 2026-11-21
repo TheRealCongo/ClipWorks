@@ -46,7 +46,7 @@ export default {
       await openFolder(t, path.join(t.W, 'mus')); await t.answerDialogs({ open: [dst] }); await t.click(BTN('Clone'));
       t.expect(await t.waitFor(`/verified/.test((document.querySelector('#popups .popup') || {}).textContent || '')`, 30000), 'Clone never reported the files verified');
       const txt = (await t.popup()).text; t.note(txt.slice(0, 120));
-      t.expect(fs.readdirSync(dst).some(f => f === 'cutworks-clone.md5') || fs.readdirSync(dst).some(d => fs.existsSync(path.join(dst, d, 'cutworks-clone.md5'))), 'No cutworks-clone.md5 written');
+      t.expect(fs.readdirSync(dst).some(f => f === 'clipworks-clone.md5') || fs.readdirSync(dst).some(d => fs.existsSync(path.join(dst, d, 'clipworks-clone.md5'))), 'No clipworks-clone.md5 written');
       t.expect(!/Failed/.test(txt), 'Some files failed: ' + txt); await t.closePopups();
     }],
     ['2-10', 'Import: drop the long recording from Explorer', async t => {

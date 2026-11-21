@@ -50,7 +50,7 @@ App.registerPage('media', {
       if (!st.dir) return toast('Open a folder in the media storage first'); const [dst] = await host.openDialog({ title: 'Clone to', properties: ['openDirectory', 'createDirectory'] }); if (!dst) return;
       const msg = el('div', { class: 'mono' }, 'Starting...'), id = uid('cl_'), pp = popup('Clone', msg, [{ label: 'Hide' }]);
       host.onCloneProgress(d => { if (d.id === id) msg.textContent = `${d.done} of ${d.total}  ${d.file}`; });
-      const r = await host.clone(st.dir, dst, id); msg.textContent = `${r.verified} of ${r.total} files copied and verified${r.failed.length ? '. Failed: ' + r.failed.join(', ') : ''}. Checksums: cutworks-clone.md5`; } }, 'Clone');
+      const r = await host.clone(st.dir, dst, id); msg.textContent = `${r.verified} of ${r.total} files copied and verified${r.failed.length ? '. Failed: ' + r.failed.join(', ') : ''}. Checksums: clipworks-clone.md5`; } }, 'Clone');
     const storage = pane('Media storage', el('div', { class: 'pool' }, placesEl, el('div', { style: 'display:flex;flex-direction:column;min-height:0' }, crumbs, el('div', { style: 'flex:1;min-height:0' }, filesWrap))), { id: 'storage', actions: [cloneBtn, addAll, addSel] });
     const viewer = App.SourceViewer({ empty: 'Select a clip in the media storage or media pool' });
     const viewerPane = pane('Viewer', viewer, { badge: '' });

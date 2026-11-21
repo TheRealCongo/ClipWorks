@@ -1,18 +1,18 @@
-// How AI agents reach CutWorks, with no Electron in it so qa/mcp-check.mjs can run it under plain Node:
+// How AI agents reach ClipWorks, with no Electron in it so qa/mcp-check.mjs can run it under plain Node:
 // - the local MCP server: 127.0.0.1 only, a key (Bearer token) on every MCP request, and agent.json in the app's settings folder
 //   telling Works Connector (or the bridge, mcp-stdio.js) and VoxWorks the port and the key; beside it, agent-tools.json
-//   keeps the tool list so an AI app that is only starting a session is answered without opening CutWorks. A fresh install has the
+//   keeps the tool list so an AI app that is only starting a session is answered without opening ClipWorks. A fresh install has the
 //   list it ships with, agent-tools.default.json (made from the page's tools by scripts/package.js);
-// - CutWorks' entry for an AI app's MCP settings, for the setup to copy in Settings > AI AGENTS. With BaseWorks it starts Works
-//   Connector (install.json's connectorPath), which opens CutWorks only when an AI uses a tool; without it, CutWorks' own exe runs the
+// - ClipWorks' entry for an AI app's MCP settings, for the setup to copy in Settings > AI AGENTS. With BaseWorks it starts Works
+//   Connector (install.json's connectorPath), which opens ClipWorks only when an AI uses a tool; without it, ClipWorks' own exe runs the
 //   bridge as Node. Connecting AI apps is BaseWorks' job (its AI APPS page): it writes this same entry for
 //   every AI app it connects. install.json says where BaseWorks is and which AI
-//   apps it connected CutWorks to (suiteStatus).
+//   apps it connected ClipWorks to (suiteStatus).
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
-const NAME = 'cutworks';
-const INSTRUCTIONS = 'Tools for the project open in CutWorks (a video editor): read media, timelines, transcripts, frames and sound levels; edit, grade, mix, subtitle and render. Frames are timeline frames unless a tool says seconds. Every edit can be undone (undo tool or Ctrl+Z).';
-// CutWorks has no prompts, resources or completions: these are answered the same by its server and, while it is closed, by the bridge
+const NAME = 'clipworks';
+const INSTRUCTIONS = 'Tools for the project open in ClipWorks (a video editor): read media, timelines, transcripts, frames and sound levels; edit, grade, mix, subtitle and render. Frames are timeline frames unless a tool says seconds. Every edit can be undone (undo tool or Ctrl+Z).';
+// ClipWorks has no prompts, resources or completions: these are answered the same by its server and, while it is closed, by the bridge
 const EMPTY = { 'prompts/list': { prompts: [] }, 'resources/list': { resources: [] }, 'resources/templates/list': { resourceTemplates: [] }, 'logging/setLevel': {}, 'completion/complete': { completion: { values: [] } } };
 const emptyAnswer = method => Object.prototype.hasOwnProperty.call(EMPTY, method) ? EMPTY[method] : null;
 
@@ -24,7 +24,7 @@ function writeAtomic(p, text) {
 }
 
 /* ---------- the MCP server ---------- */
-// The MCP versions CutWorks speaks: a client asking for one of them gets it, else the newest. The bridge answers initialize the same way.
+// The MCP versions ClipWorks speaks: a client asking for one of them gets it, else the newest. The bridge answers initialize the same way.
 const PROTOCOLS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'];
 const initializeResult = (params, version) => ({ protocolVersion: PROTOCOLS.includes(params && params.protocolVersion) ? params.protocolVersion : PROTOCOLS[PROTOCOLS.length - 1],
   capabilities: { tools: {} }, serverInfo: { name: NAME, version }, instructions: INSTRUCTIONS });
@@ -47,21 +47,21 @@ function defaultTools(appDir, version) {
   try { return toolsFromSource(appDir, version); } catch (e) { return toolList(version, []); }
 }
 const sameKey = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-// Whether the copy of CutWorks that agent.json names (its port and process) is still open and serving.
+// Whether the copy of ClipWorks that agent.json names (its port and process) is still open and serving.
 const serving = prev => !prev || typeof prev.port !== 'number' ? Promise.resolve(false) : new Promise(res => {
   const req = http.get({ host: '127.0.0.1', port: prev.port, path: '/health', timeout: 1500 }, r => { let d = ''; r.on('data', c => { d += c; });
     r.on('end', () => { try { const j = JSON.parse(d); res(j.app === NAME && j.pid === prev.pid); } catch (e) { res(false); } }); });
   req.on('timeout', () => req.destroy()); req.on('error', () => res(false));
 });
-/* Starts the server. o: { agentFile, port (preferred), version, launch (the command that starts CutWorks), call(method, params) (the
-   page's answer: 'list' gives { tools }, 'call' a tool result; { error } when it can't) }. If another copy of CutWorks is
+/* Starts the server. o: { agentFile, port (preferred), version, launch (the command that starts ClipWorks), call(method, params) (the
+   page's answer: 'list' gives { tools }, 'call' a tool result; { error } when it can't) }. If another copy of ClipWorks is
    already serving agents (agent.json names it and it answers), this copy serves nothing and leaves agent.json to it. The key is
    kept from agent.json (so a key pasted into an HTTP client survives restarts), else made new. If another program has the port, a
    free one is used. Once listening, the tool list is written to agent-tools.json, and again whenever tools/list gives a different
    one. Returns { server, endpoint } or { note } when nothing was started. */
 async function startServer(o) {
   let prev = null; try { prev = JSON.parse(readText(o.agentFile)); } catch (e) {}
-  if (await serving(prev)) return { note: 'Another copy of CutWorks is serving AI agents.' };
+  if (await serving(prev)) return { note: 'Another copy of ClipWorks is serving AI agents.' };
   const token = prev && typeof prev.token === 'string' && prev.token.length >= 32 ? prev.token : crypto.randomBytes(32).toString('base64url');
   const toolsFile = toolsFileFor(o.agentFile), saveTools = tools => { const text = JSON.stringify(toolList(o.version, tools));
     if (text !== readText(toolsFile)) try { writeAtomic(toolsFile, text); } catch (e) { console.warn('agent-tools.json:', e.message); } }; // only when it differs
@@ -80,12 +80,12 @@ async function startServer(o) {
   const server = http.createServer(async (req, res) => {
     const send = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }); res.end(body === undefined ? '' : JSON.stringify(body)); };
     const host = String(req.headers.host || '').toLowerCase();
-    if ((host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) || req.headers.origin) return send(403, { error: 'Only programs on this computer may call CutWorks' });
+    if ((host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) || req.headers.origin) return send(403, { error: 'Only programs on this computer may call ClipWorks' });
     const url = (req.url || '').split('?')[0];
     if (url === '/health') return send(200, { ok: true, app: NAME, version: o.version, pid: process.pid });
     if (url !== '/mcp') return send(404, { error: 'Not found' });
     const auth = String(req.headers.authorization || '');
-    if (!auth.startsWith('Bearer ') || !sameKey(auth.slice(7).trim(), token)) return send(401, { error: 'Missing or wrong key: use the token in CutWorks\'s agent.json' });
+    if (!auth.startsWith('Bearer ') || !sameKey(auth.slice(7).trim(), token)) return send(401, { error: 'Missing or wrong key: use the token in ClipWorks\'s agent.json' });
     if (req.method !== 'POST') return send(405, { error: 'POST only' }, { Allow: 'POST' });
     let body = ''; for await (const c of req) { body += c; if (body.length > 20e6) return send(413, { error: 'Too large' }); }
     let msg; try { msg = JSON.parse(body); } catch (e) { return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
@@ -104,11 +104,11 @@ async function startServer(o) {
   return { server, endpoint };
 }
 
-/* ---------- CutWorks' entry in an AI app's MCP settings ---------- */
-// The entry with BaseWorks: Works Connector, told where CutWorks' agent.json, shipped tool list and exe are (no env). BaseWorks
+/* ---------- ClipWorks' entry in an AI app's MCP settings ---------- */
+// The entry with BaseWorks: Works Connector, told where ClipWorks' agent.json, shipped tool list and exe are (no env). BaseWorks
 // writes the same one when it connects an AI app.
-const connectorEntry = ({ connector, agentFile, defaultTools, exe }) => ({ command: connector, args: ['--app', 'cutworks', '--agent-file', agentFile, '--default-tools', defaultTools, '--launch', exe] });
-// Without it (a copy run from the project folder): CutWorks' exe runs the bridge as Node; the bridge finds the app through agent.json
+const connectorEntry = ({ connector, agentFile, defaultTools, exe }) => ({ command: connector, args: ['--app', 'clipworks', '--agent-file', agentFile, '--default-tools', defaultTools, '--launch', exe] });
+// Without it (a copy run from the project folder): ClipWorks' exe runs the bridge as Node; the bridge finds the app through agent.json
 // and starts it with launch.
 const serverEntry = ({ exe, shim, agentFile, launch }) => ({ command: exe, args: [shim], env: { ELECTRON_RUN_AS_NODE: '1', WORKS_STUDIO_AGENT_FILE: agentFile, WORKS_STUDIO_LAUNCH: JSON.stringify(launch) } });
 const tq = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t') + '"'; // a TOML basic string (Windows paths keep their backslashes)
@@ -118,11 +118,11 @@ const tomlBlock = e => { const env = Object.entries(e.env || {}); return [`[mcp_
   ...(env.length ? [`[mcp_servers.${NAME}.env]`, ...env.map(([k, v]) => `${k} = ${tq(v)}`)] : [])].join('\n'); };
 // Copy-paste settings for any MCP client: JSON (most apps), TOML (Codex), or the URL with its key.
 const snippets = (entry, ep) => ({ json: JSON.stringify({ mcpServers: { [NAME]: entry } }, null, 2), toml: tomlBlock(entry),
-  http: ep ? `URL: http://127.0.0.1:${ep.port}/mcp (Streamable HTTP)\nHeader: Authorization: Bearer ${ep.token}\nOnly while CutWorks is open; the bridge above also opens it.` : 'The agent server is not running in this copy of CutWorks.' });
+  http: ep ? `URL: http://127.0.0.1:${ep.port}/mcp (Streamable HTTP)\nHeader: Authorization: Bearer ${ep.token}\nOnly while ClipWorks is open; the bridge above also opens it.` : 'The agent server is not running in this copy of ClipWorks.' });
 
 /* ---------- BaseWorks, as install.json beside the exe tells it ----------
    BaseWorks keeps suitePath (BaseWorks.exe; --ai-apps opens it on its AI APPS page) and aiApps (the AI apps
-   CutWorks is connected to, as BaseWorks last saw them) in the file, and rewrites it while CutWorks runs, so it is read each time.
+   ClipWorks is connected to, as BaseWorks last saw them) in the file, and rewrites it while ClipWorks runs, so it is read each time.
    file: null for a copy run from the project folder. Returns { suitePath (null when missing or not on disk), connected (names),
    managed (BaseWorks installed this copy: connectorPath is set) }. */
 function suiteStatus(file) {

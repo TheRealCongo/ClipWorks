@@ -1,16 +1,16 @@
 ---
-title: CutWorks User Guide
-cover_title: CUTWORKS | USER GUIDE
+title: ClipWorks User Guide
+cover_title: CLIPWORKS | USER GUIDE
 cover_subtitle: How-To Guide
-authority: A user guide for CutWorks, the non-linear video editor for Windows. It was written for version 0.1.0 (14 October 2026) and updated for the new name in version 0.4.0 (20 November 2026). Labels, ranges, and messages were checked against the program itself; where a later version differs, the program is correct.
+authority: A user guide for ClipWorks, the non-linear video editor for Windows. It was written for version 0.1.0 (14 October 2026) and updated for the new name in version 0.4.0 (20 November 2026). Labels, ranges, and messages were checked against the program itself; where a later version differs, the program is correct.
 date: 20 November 2026
-pdf_subject: How to install CutWorks and use every page, tool, and setting, from importing footage to delivering the finished file
+pdf_subject: How to install ClipWorks and use every page, tool, and setting, from importing footage to delivering the finished file
 author:
 ---
 
 # Preface
 
-P-1. **Purpose.** This guide shows how to install CutWorks and use it, from importing footage to delivering the finished file.
+P-1. **Purpose.** This guide shows how to install ClipWorks and use it, from importing footage to delivering the finished file.
 
 P-2. **Scope.** It covers the installer and the optional AI models, the window and project files, each of the eight pages (Media, Photo, Cut, Edit, Graphics, Color, Audio, and Deliver), the AI tools that run on your own computer, and connecting an AI agent to help you edit.
 
@@ -25,7 +25,7 @@ P-4. **Conventions.** This guide uses the following conventions:
 
 # Introduction
 
-I-1. **What CutWorks is.** CutWorks is a non-linear video editor. One project holds your media, timelines, titles, grades, and mix, and every page works on the same project. It runs on Windows and keeps your media where it is; projects refer to files rather than copying them.
+I-1. **What ClipWorks is.** ClipWorks is a non-linear video editor. One project holds your media, timelines, titles, grades, and mix, and every page works on the same project. It runs on Windows and keeps your media where it is; projects refer to files rather than copying them.
 
 I-2. **The eight pages.** The page tabs run along the bottom of the window. Each page is a different view of the same project, so you can move between them at any time. Table I-1 shows where each job is done:
 
@@ -44,7 +44,7 @@ Table: Table I-1. The pages and what each is for.
 
 I-3. **What you see is what you render.** The viewers show the same picture the render writes, with the same colour handling. A few effects that build each frame from several others show in the viewer only when playback is stopped: frame blend and optical flow speed changes, temporal noise reduction, and motion blur. Renders always include them.
 
-I-4. **Nothing is final until you save.** Almost every action can be undone with Ctrl+Z, including the AI tools. CutWorks does not save automatically, so save often (paragraph 1-21).
+I-4. **Nothing is final until you save.** Almost every action can be undone with Ctrl+Z, including the AI tools. ClipWorks does not save automatically, so save often (paragraph 1-21).
 
 I-5. **What you need.** Windows 10 or 11, 64-bit, and an internet connection to install and update. A graphics card helps playback, effects, and the AI tools. The AI tools are optional; editing, grading, mixing, and delivery work without them.
 
@@ -53,28 +53,28 @@ I-5. **What you need.** Windows 10 or 11, 64-bit, and an internet connection to 
 
 Install the program, choose the AI models you want, and learn the window, projects, and settings.
 
-## Section I - Install CutWorks
+## Section I - Install ClipWorks
 
-1-1. **Before you start.** BaseWorks, the launcher for the Works apps, installs CutWorks, keeps it up to date, and opens it. Get BaseWorks from its release page first, or install CutWorks without it (paragraph 1-5). ffmpeg, which reads and writes the media, comes with CutWorks, so nothing else needs installing. The README.txt beside the program has a short quick start and the third-party licences; this guide covers everything else.
+1-1. **Before you start.** BaseWorks, the launcher for the Works apps, installs ClipWorks, keeps it up to date, and opens it. Get BaseWorks from its release page first, or install ClipWorks without it (paragraph 1-5). ffmpeg, which reads and writes the media, comes with ClipWorks, so nothing else needs installing. The README.txt beside the program has a short quick start and the third-party licences; this guide covers everything else.
 
-1-2. **Install with BaseWorks.** Install CutWorks from BaseWorks, then open it:
+1-2. **Install with BaseWorks.** Install ClipWorks from BaseWorks, then open it:
 
-- In BaseWorks, choose CutWorks and press INSTALL. BaseWorks downloads the program (about 230 MB) and unpacks it into its apps folder, by default %USERPROFILE%\Works AppData\CutWorks.
-- Open CutWorks from BaseWorks or from the shortcuts it makes. It opens straight into the editor; the installer window (paragraph 1-5) is not used.
+- In BaseWorks, choose ClipWorks and press INSTALL. BaseWorks downloads the program (about 230 MB) and unpacks it into its apps folder, by default %USERPROFILE%\Works AppData\ClipWorks.
+- Open ClipWorks from BaseWorks or from the shortcuts it makes. It opens straight into the editor; the installer window (paragraph 1-5) is not used.
 - If the download fails, BaseWorks says so. Check the internet connection and try again.
 
-1-3. **Where your work goes.** BaseWorks also makes a CutWorks folder for your work inside your Works folder. CutWorks uses it as Table 1-1 shows; each dialog can still pick any other folder:
+1-3. **Where your work goes.** BaseWorks also makes a ClipWorks folder for your work inside your Works folder. ClipWorks uses it as Table 1-1 shows; each dialog can still pick any other folder:
 
 <!-- widths: 24 76 -->
 | Folder | What goes there |
 | --- | --- |
 | Projects | SAVE, Save As, OPEN, and EXPORT ARCHIVE... start here. |
-| Media | Files the tools make: stems, mattes, upscaled clips, picture search indexes, speech, recordings, and processed audio. CutWorks' LUT folder (paragraph 7-6) is here too. |
+| Media | Files the tools make: stems, mattes, upscaled clips, picture search indexes, speech, recordings, and processed audio. ClipWorks' LUT folder (paragraph 7-6) is here too. |
 | Renders | The render location (paragraph 9-3) starts here the first time a project renders. |
-| %APPDATA%\CutWorks | Kept outside your Works folder: the cache, downloaded AI models, and your settings. |
-Table: Table 1-1. Where CutWorks keeps things.
+| %APPDATA%\ClipWorks | Kept outside your Works folder: the cache, downloaded AI models, and your settings. |
+Table: Table 1-1. Where ClipWorks keeps things.
 
-A copy installed without BaseWorks keeps the tools' files in %APPDATA%\CutWorks, and its dialogs start where Windows last left them. Nothing is moved: projects you already have keep their files where they are.
+A copy installed without BaseWorks keeps the tools' files in %APPDATA%\ClipWorks, and its dialogs start where Windows last left them. Nothing is moved: projects you already have keep their files where they are.
 
 1-4. **AI models.** Each AI tool (Chapter 10) needs an open-source model, about 1.3 GB for all nine. BaseWorks installs none of them: the first time you use a tool, it offers its model (MODEL NOT INSTALLED, then DOWNLOAD), and the tool then works offline. The installer window (paragraph 1-5) can download them up front instead. It first checks this computer (Checking this computer...), then sets the list as follows:
 
@@ -84,12 +84,12 @@ A copy installed without BaseWorks keeps the tools' files in %APPDATA%\CutWorks,
 - The summary line shows how many models will download and their total size, or None to download.
 - Untick any you don't want. A tool whose model you left out offers the download the first time you use it.
 
-1-5. **Without BaseWorks.** A copy BaseWorks did not install, such as one from CutWorks-Setup.exe, from CutWorks.zip on the release page, or from a shared folder, opens its own installer window the first time it starts. Windows may warn that Setup is unrecognized, because it is not code-signed; choose More info, then Run anyway. In the window:
+1-5. **Without BaseWorks.** A copy BaseWorks did not install, such as one from ClipWorks-Setup.exe, from ClipWorks.zip on the release page, or from a shared folder, opens its own installer window the first time it starts. Windows may warn that Setup is unrecognized, because it is not code-signed; choose More info, then Run anyway. In the window:
 
-- INSTALL LOCATION is the folder to install in. The default is your own Programs folder (%LOCALAPPDATA%\Programs), which needs no administrator rights; BROWSE... picks another. A CutWorks subfolder is added unless the folder already has that name.
+- INSTALL LOCATION is the folder to install in. The default is your own Programs folder (%LOCALAPPDATA%\Programs), which needs no administrator rights; BROWSE... picks another. A ClipWorks subfolder is added unless the folder already has that name.
 - SHORTCUTS makes a Desktop and a Start menu shortcut, both ON at first. AI MODELS (OPTIONAL) picks the models (paragraph 1-4).
 - INSTALL copies the program, makes the shortcuts, downloads the models, and opens the installed copy. CANCEL closes the installer.
-- A copy installed this way is not updated (paragraph 1-24). Install CutWorks through BaseWorks to keep it current.
+- A copy installed this way is not updated (paragraph 1-24). Install ClipWorks through BaseWorks to keep it current.
 
 1-6. **Installer errors.** Table 1-2 lists the installer's error messages and what to do about each:
 
@@ -98,25 +98,25 @@ A copy installed without BaseWorks keeps the tools' files in %APPDATA%\CutWorks,
 | --- | --- |
 | Choose a full folder path, such as C:\Users\you\AppData\Local\Programs. | Type or browse to a complete path that starts with a drive letter. |
 | Choose a folder outside the one this copy is running from. | Pick another folder; Setup's temporary folder can't be the install folder. |
-| CutWorks cannot write there. Choose a folder of your own (such as the suggested one), or run it as administrator to install for everyone. | Pick a folder you own, or run the installer as administrator. |
+| ClipWorks cannot write there. Choose a folder of your own (such as the suggested one), or run it as administrator to install for everyone. | Pick a folder you own, or run the installer as administrator. |
 Table: Table 1-2. Installer errors.
 
-1-7. **Scripted install.** To install without the installer window, for example on several computers, run CutWorks-Setup.exe from a command prompt with these options; Setup shows only its download progress:
+1-7. **Scripted install.** To install without the installer window, for example on several computers, run ClipWorks-Setup.exe from a command prompt with these options; Setup shows only its download progress:
 
 - --install-to="D:\Apps" sets the install folder and starts the install.
 - --no-shortcuts skips both shortcuts.
 - --models=all, --models=none, or a list such as --models=yunet,esrgan picks the models. The default is none. The model keys are in Table 10-1.
 - A scripted install does not check the hardware before it downloads. If the download or the install fails, Setup exits with code 1.
 
-1-8. **Remove it.** In BaseWorks, press UNINSTALL on CutWorks. Its program files go to the Recycle Bin, its shortcuts are removed, and your work in your Works folder stays where it is. For a copy installed without BaseWorks, delete its install folder and its shortcuts. Downloaded AI models, the cache, and your settings are kept separately, in %APPDATA%\CutWorks; delete that folder too if you want them gone.
+1-8. **Remove it.** In BaseWorks, press UNINSTALL on ClipWorks. Its program files go to the Recycle Bin, its shortcuts are removed, and your work in your Works folder stays where it is. For a copy installed without BaseWorks, delete its install folder and its shortcuts. Downloaded AI models, the cache, and your settings are kept separately, in %APPDATA%\ClipWorks; delete that folder too if you want them gone.
 
 ## Section II - First Start and the System Check
 
 1-9. **First start.** The window opens maximized (it can be made no smaller than 1180 x 720) with a new project named Untitled Project on the Edit page. Later starts open on the last page you used. Once you have recent projects, the Project Manager opens at start (paragraph 1-17).
 
-- The very first time, WELCOME TO CUTWORKS tours the main features, one card at a time. NEXT and BACK move through it, GET STARTED ends it, and SKIP TOUR (or Esc) skips it. Either way it does not appear again. The SYSTEM CHECK popup (paragraph 1-10) follows once it is closed.
+- The very first time, WELCOME TO CLIPWORKS tours the main features, one card at a time. NEXT and BACK move through it, GET STARTED ends it, and SKIP TOUR (or Esc) skips it. Either way it does not appear again. The SYSTEM CHECK popup (paragraph 1-10) follows once it is closed.
 
-1-10. **System check.** On first start, CutWorks reads this computer's graphics card, its WebGPU support, memory, and processor, and shows a SYSTEM CHECK popup:
+1-10. **System check.** On first start, ClipWorks reads this computer's graphics card, its WebGPU support, memory, and processor, and shows a SYSTEM CHECK popup:
 
 - The report lists Graphics, Memory, and Processor, then either the AI tools this computer can't run, each with a plain reason, or All the AI tools can run on this computer.
 - It reads only what Windows reports. Nothing leaves the computer.
@@ -130,7 +130,7 @@ Table: Table 1-2. Installer errors.
 
 1-12. **Top bar.** From left to right, the top bar holds:
 
-- The CUTWORKS name.
+- The CLIPWORKS name.
 - Panel tabs for the current page. A lit tab means the panel is shown; click it to hide or show that panel (Table 1-3).
 - Readouts for PROJECT (the name, with an asterisk when there are unsaved changes), TIMELINE, FORMAT (width, height, and frame rate, such as 1920 1080 30), and TIMECODE. Timelines start at 01:00:00:00.
 
@@ -172,11 +172,11 @@ In a window narrower than about 1500 pixels, NEW, OPEN, SAVE, and IMPORT show th
 
 1-18. **New project.** NEW, Ctrl+N, or NEW PROJECT starts a project named Untitled Project at 1920 x 1080, 30 fps, and 48 kHz audio. It has one timeline, Timeline 1, with the tracks Video 1, Video 2, Audio 1, and Audio 2, and one bin, Master. If the open project has unsaved changes, you are asked to save it first.
 
-1-19. **Save and open.** Projects are .cutworks files; projects saved by earlier versions, .bfproj files, open too. Ctrl+S saves. The first save, and Save As (Ctrl+Shift+S), ask where to save, and the project takes its name from the file name. Ctrl+O opens a project. The project file refers to your media where it is; it does not copy it.
+1-19. **Save and open.** Projects are .clipworks files; projects saved by earlier versions, .bfproj files, open too. Ctrl+S saves. The first save, and Save As (Ctrl+Shift+S), ask where to save, and the project takes its name from the file name. Ctrl+O opens a project. The project file refers to your media where it is; it does not copy it.
 
-1-20. **Archive a project.** EXPORT ARCHIVE... copies the project and everything it uses into one folder named after the project, ending in .cutworks-archive. It holds the project file plus media and luts folders. Use it to move a project to another computer or to store a finished job. An archive opened from a new location relinks itself.
+1-20. **Archive a project.** EXPORT ARCHIVE... copies the project and everything it uses into one folder named after the project, ending in .clipworks-archive. It holds the project file plus media and luts folders. Use it to move a project to another computer or to store a finished job. An archive opened from a new location relinks itself.
 
-1-21. **No autosave.** CutWorks does not save automatically or keep backups. Save often. If you close the window with unsaved changes, UNSAVED CHANGES offers CANCEL, DON'T SAVE, and SAVE.
+1-21. **No autosave.** ClipWorks does not save automatically or keep backups. Save often. If you close the window with unsaved changes, UNSAVED CHANGES offers CANCEL, DON'T SAVE, and SAVE.
 
 ## Section V - Settings, Shortcuts, and Updates
 
@@ -189,7 +189,7 @@ In a window narrower than about 1500 pixels, NEW, OPEN, SAVE, and IMPORT show th
 | PROJECT FORMAT | Resolution: 1920 x 1080, 3840 x 2160, 2560 x 1440, 1280 x 720, 1080 x 1920, or 1080 x 1080. Timeline fps: 23.976, 24, 25, 29.97, 30, 50, 59.94, or 60. Frame rate is locked once the timeline has clips. |
 | COLOR MANAGEMENT | Color science and Output space (paragraph 7-30). Each clip's input space is set from the media pool. |
 | SYSTEM CHECK | The hardware report and CHECK AGAIN (paragraph 1-10). |
-| AI AGENTS | The AI apps CutWorks is connected to, CONNECT IN BASEWORKS, and setups to copy into other AI apps (paragraph 10-11). |
+| AI AGENTS | The AI apps ClipWorks is connected to, CONNECT IN BASEWORKS, and setups to copy into other AI apps (paragraph 10-11). |
 Table: Table 1-4. Settings.
 
 1-23. **Change a shortcut.** The key icon opens KEYBOARD CUSTOMIZATION:
@@ -200,12 +200,12 @@ Table: Table 1-4. Settings.
 - Changed shortcuts show in the accent colour with a RESET button. RESET ALL restores every default; DONE closes.
 - Ctrl+Y (redo), Ctrl+F (cinema viewer), and Escape (leave the cinema viewer) are fixed and cannot be changed.
 
-1-24. **Updates.** BaseWorks updates CutWorks. The program itself no longer checks for, downloads, or installs updates. When BaseWorks has a newer version:
+1-24. **Updates.** BaseWorks updates ClipWorks. The program itself no longer checks for, downloads, or installs updates. When BaseWorks has a newer version:
 
-- Update it from BaseWorks. If CutWorks is open, BaseWorks asks it to close first, and CutWorks asks about any unsaved changes (paragraph 1-21).
+- Update it from BaseWorks. If ClipWorks is open, BaseWorks asks it to close first, and ClipWorks asks about any unsaved changes (paragraph 1-21).
 - An update replaces only the program. Your projects, media, renders, settings, and AI models stay where they are.
-- The first time CutWorks opens after an update, WHAT'S NEW IN CUTWORKS lists what changed, in a few lines. GOT IT closes it, and it does not appear again for that version. If the SYSTEM CHECK popup also appears (paragraph 1-10), WHAT'S NEW follows once you close it. The very first start shows the welcome tour instead (paragraph 1-9), never the changes.
-- A copy installed without BaseWorks (paragraph 1-5) is never updated. Install CutWorks through BaseWorks to get new versions.
+- The first time ClipWorks opens after an update, WHAT'S NEW IN CLIPWORKS lists what changed, in a few lines. GOT IT closes it, and it does not appear again for that version. If the SYSTEM CHECK popup also appears (paragraph 1-10), WHAT'S NEW follows once you close it. The very first start shows the welcome tour instead (paragraph 1-9), never the changes.
+- A copy installed without BaseWorks (paragraph 1-5) is never updated. Install ClipWorks through BaseWorks to get new versions.
 
 # Chapter 2 - The Media Page
 <!-- header: Import and Organize -->
@@ -227,7 +227,7 @@ Browse your drives, copy camera cards, preview and log footage, and organize the
 - Drag files onto the media pool to add them.
 - ADD TO MEDIA POOL adds the selected files. ADD FOLDER adds every media file in the open folder.
 
-2-4. **Copy a camera card.** CLONE copies the open folder, such as a camera card, to another folder or drive and checks every copy against its original. It reports how many files were copied and verified, lists any that failed, and writes the checksums to cutworks-clone.md5 in the copy. HIDE closes the progress window while it works.
+2-4. **Copy a camera card.** CLONE copies the open folder, such as a camera card, to another folder or drive and checks every copy against its original. It reports how many files were copied and verified, lists any that failed, and writes the checksums to clipworks-clone.md5 in the copy. HIDE closes the progress window while it works.
 
 ## Section II - Viewer and Metadata
 
@@ -301,7 +301,7 @@ Table: Table 2-3. Clip colours and flag colours.
 
 ## Section IV - Media Tasks
 
-2-13. **Relink offline media.** When a file moves, its clips show OFFLINE in the pool and MEDIA OFFLINE in red in the viewer and on the timeline. To relink, select the clips, right-click, choose Relink selected clips..., and pick a folder. CutWorks looks for files with the same names in that folder and up to eight folder levels below it.
+2-13. **Relink offline media.** When a file moves, its clips show OFFLINE in the pool and MEDIA OFFLINE in red in the viewer and on the timeline. To relink, select the clips, right-click, choose Relink selected clips..., and pick a folder. ClipWorks looks for files with the same names in that folder and up to eight folder levels below it.
 
 2-14. **Proxies.** Video the viewer can't play directly gets a proxy automatically: a smaller H.264 copy, 720 lines or fewer, used only for playback. Renders read the original file. Camera RAW photos are decoded once into a full-quality copy, which both the viewer and renders use. Generate proxy or Rebuild proxy makes a proxy by hand. The Preview row in METADATA shows Direct, Proxy, or Building proxy.
 
@@ -315,7 +315,7 @@ Table: Table 2-3. Clip colours and flag colours.
 
 2-17. **Transcribe speech.** Speech to text runs on your computer:
 
-- Select clips, right-click, and choose Transcribe audio. The first time, CutWorks offers to download the speech model (574 MB). A TRANSCRIBING window shows progress.
+- Select clips, right-click, and choose Transcribe audio. The first time, ClipWorks offers to download the speech model (574 MB). A TRANSCRIBING window shows progress.
 - Open transcription opens the TRANSCRIPTION window. The words appear in paragraphs, with a new paragraph after a pause of more than 1.5 seconds, each starting with its timecode.
 - Click a word to select it, or drag across words to select a passage. Type in Search the transcript and press Enter to find words; press Enter again for the next match.
 - INSERT puts the selected words' part of the clip into the timeline at the playhead. APPEND adds it to the end. A tenth of a second is kept either side of the words.
@@ -780,7 +780,7 @@ Grade the picture with nodes, then match, track, and check it on the scopes.
 
 7-5. **Shared nodes.** Save as shared node names a node so other clips can use it; changes to any copy change them all. Add it to another clip from any node's menu (Add shared node: and its name). Unshare node makes a copy independent again.
 
-7-6. **LUTs.** LUT on the node bar applies a .cube LUT to the node (Apply LUT to node). It starts in CutWorks' LUT folder, then remembers the last folder you used. Clear LUT removes it.
+7-6. **LUTs.** LUT on the node bar applies a .cube LUT to the node (Apply LUT to node). It starts in ClipWorks' LUT folder, then remembers the last folder you used. Clear LUT removes it.
 
 7-7. **Versions.** The VERSION button keeps alternative grades for the same clip: Add version (copy of current), Rename version, and Delete version. The active one is marked with a dot.
 
@@ -869,7 +869,7 @@ Grade the picture with nodes, then match, track, and check it on the scopes.
 - Color science: Display referred (Rec.709), the default; Managed: Wide Gamut / Intermediate, which grades in a wide log working space; or ACEScct (ACES 1.3).
 - Output space: Rec.709 Gamma 2.4 (default), sRGB, Rec.709-A (Apple), Gamma 2.2, Rec.2100 PQ (HDR, 203 nit white), or Rec.2100 HLG (HDR).
 
-7-31. **Camera colour spaces.** Tell CutWorks how each clip was shot: right-click it in the media pool > Input color space.... The choices are Rec.709 Gamma 2.4, sRGB, Sony S-Log3 / S-Gamut3.Cine, Panasonic V-Log / V-Gamut, ARRI LogC3 / Wide Gamut 3, Canon Log 3 / Cinema Gamut, Blackmagic Film Gen 5, Rec.2100 HLG, and Rec.2100 PQ (ST 2084).
+7-31. **Camera colour spaces.** Tell ClipWorks how each clip was shot: right-click it in the media pool > Input color space.... The choices are Rec.709 Gamma 2.4, sRGB, Sony S-Log3 / S-Gamut3.Cine, Panasonic V-Log / V-Gamut, ARRI LogC3 / Wide Gamut 3, Canon Log 3 / Cinema Gamut, Blackmagic Film Gen 5, Rec.2100 HLG, and Rec.2100 PQ (ST 2084).
 
 7-32. **HDR.** For HDR delivery, choose a PQ or HLG output space. The Deliver page then recommends suitable codecs (paragraph 9-7).
 
@@ -947,7 +947,7 @@ Table: Table 8-2. Dynamics, echo, and reverb.
 
 - Pick a track in the record menu (Track to record on) and press REC.
 - Allow the microphone if Windows asks. The timeline plays from the playhead while you record.
-- Press STOP. The take is saved as a FLAC file in CutWorks' recordings folder, imported, and placed on the track at the starting point, and the playhead returns there. The message reads Recorded and the length.
+- Press STOP. The take is saved as a FLAC file in ClipWorks' recordings folder, imported, and placed on the track at the starting point, and the playhead returns there. The message reads Recorded and the length.
 
 8-12. **Sound library.** SOUNDS opens the SOUND LIBRARY:
 
@@ -959,7 +959,7 @@ Table: Table 8-2. Dynamics, echo, and reverb.
 
 - Type the words. Choose the Engine:
   - Piper (the default): choose a Voice (0 to 903) and Speed (0.5 to 2). Piper speaks US English, and its voice is not cleared for commercial use (paragraph 10-4).
-  - Chatterbox: speaks in the voice of a clip. Choose the Voice clip from the media pool (import it first), then Clip start and Clip length (seconds; 5 to 10 seconds of one clear speaker works best). Tags in the text are performed: [laugh], [chuckle], [sigh], [gasp], [cough], [clear throat], [sniff], [groan], [shush], [whispering], [dramatic], [narration], [sarcastic], [happy], [angry], [fear], [surprised], [crying], [advertisement]. Chatterbox speaks English, needs a graphics card with WebGPU (Table 10-2), and downloads its model the first time. CutWorks stays usable while it speaks: the dialog shows a bar and the count of speech tokens, and STOP ends the line. Only use a person's voice with their permission.
+  - Chatterbox: speaks in the voice of a clip. Choose the Voice clip from the media pool (import it first), then Clip start and Clip length (seconds; 5 to 10 seconds of one clear speaker works best). Tags in the text are performed: [laugh], [chuckle], [sigh], [gasp], [cough], [clear throat], [sniff], [groan], [shush], [whispering], [dramatic], [narration], [sarcastic], [happy], [angry], [fear], [surprised], [crying], [advertisement]. Chatterbox speaks English, needs a graphics card with WebGPU (Table 10-2), and downloads its model the first time. ClipWorks stays usable while it speaks: the dialog shows a bar and the count of speech tokens, and STOP ends the line. Only use a person's voice with their permission.
 - PREVIEW plays it. ADD AT PLAYHEAD places it on the first free audio track, adding a track if none is free.
 - An AI agent does the same with generate_speech; for Chatterbox it gives the reference clip as a file or a media pool clip.
 
@@ -1090,7 +1090,7 @@ Use the AI tools that run on your computer, and connect an AI agent to help you 
 
 10-1. **How the AI tools work.** Each AI tool runs an open-source model on this computer. After its model is downloaded, it works offline, and nothing is sent anywhere. Results are ordinary keyframes, grade nodes, tags, and clips, so they play and render like everything else, and Ctrl+Z undoes them.
 
-10-2. **Models.** Models are downloaded during install (paragraph 1-4) or when a tool first needs one, and kept in %APPDATA%\CutWorks\models. Table 10-1 lists them:
+10-2. **Models.** Models are downloaded during install (paragraph 1-4) or when a tool first needs one, and kept in %APPDATA%\ClipWorks\models. Table 10-1 lists them:
 
 <!-- widths: 22 10 34 34 -->
 | Model | Key | Used by | Size and licence |
@@ -1164,22 +1164,22 @@ Table: Table 10-3. Where to find each AI tool.
 
 10-9. **What an agent can do.** An AI agent, the kind that runs in a coding or chat assistant, can work on the open project for you: assemble a cut from a script, switch multicam angles by who is talking, level a mix, tag clips and people, match shots, write subtitles, and render. Every change it makes can be undone with Ctrl+Z, just like yours.
 
-10-10. **How it connects.** CutWorks offers its tools over MCP (Model Context Protocol), an open standard many agents support, so you can use whichever agent and model you like. Only programs on this computer can connect, never web pages, and each needs CutWorks' key; connecting an app (paragraph 10-11) sets that up for you.
+10-10. **How it connects.** ClipWorks offers its tools over MCP (Model Context Protocol), an open standard many agents support, so you can use whichever agent and model you like. Only programs on this computer can connect, never web pages, and each needs ClipWorks' key; connecting an app (paragraph 10-11) sets that up for you.
 
 10-11. **Connect.** BaseWorks connects Claude Code, Codex, Claude Desktop, Cursor, and Hermes to all your Works apps at once, from its AI APPS page. Open Settings and go to AI AGENTS (CONNECT AI AGENT... in the Project Manager opens the same panel):
 
-- It names the AI apps CutWorks is connected to, as BaseWorks last saw them, or says Not connected to an AI app yet.
+- It names the AI apps ClipWorks is connected to, as BaseWorks last saw them, or says Not connected to an AI app yet.
 - CONNECT IN BASEWORKS opens BaseWorks on its AI APPS page, where you connect or remove each AI app. BaseWorks says what to do next, such as restarting the AI app.
 - If AI AGENTS asks you to update BaseWorks, do that first. A copy installed without BaseWorks takes the setup to copy (paragraph 10-12).
 
 10-12. **Other AI apps.** For any other MCP client (Gemini CLI, VS Code, Cline, and others), pick a snippet under Other apps and press COPY:
 
-- JSON (most AI apps) and TOML (Codex): the command that starts CutWorks' connection, Works Connector (which BaseWorks installs) or, in a copy installed without BaseWorks, the bridge built into CutWorks (CutWorks.exe with resources\app\mcp-stdio.js), so there is nothing else to install.
-- URL and key (HTTP): for apps that take a server address, http://127.0.0.1:47811/mcp (Streamable HTTP) with the header Authorization: Bearer and the key. It works only while CutWorks is open.
+- JSON (most AI apps) and TOML (Codex): the command that starts ClipWorks' connection, Works Connector (which BaseWorks installs) or, in a copy installed without BaseWorks, the bridge built into ClipWorks (ClipWorks.exe with resources\app\mcp-stdio.js), so there is nothing else to install.
+- URL and key (HTTP): for apps that take a server address, http://127.0.0.1:47811/mcp (Streamable HTTP) with the header Authorization: Bearer and the key. It works only while ClipWorks is open.
 
-10-13. **Port and key.** CutWorks uses port 47811, or a free port when another program has it. Both the port and the key are in agent.json in %APPDATA%\CutWorks, which connected apps read each time. Only the first copy of CutWorks that is open takes AI agents; a second copy says so under AI AGENTS. To choose another port, start CutWorks with the BF_MCP_PORT environment variable set to it.
+10-13. **Port and key.** ClipWorks uses port 47811, or a free port when another program has it. Both the port and the key are in agent.json in %APPDATA%\ClipWorks, which connected apps read each time. Only the first copy of ClipWorks that is open takes AI agents; a second copy says so under AI AGENTS. To choose another port, start ClipWorks with the BF_MCP_PORT environment variable set to it.
 
-10-14. **Start working.** Ask your agent to work in CutWorks. Starting the AI app does not open CutWorks; if it is closed, it opens when the agent first uses one of its tools, which can take up to 30 seconds.
+10-14. **Start working.** Ask your agent to work in ClipWorks. Starting the AI app does not open ClipWorks; if it is closed, it opens when the agent first uses one of its tools, which can take up to 30 seconds.
 
 10-15. **What the agent can use.** The agent sees 37 tools, grouped in Table 10-4:
 
@@ -1284,8 +1284,8 @@ B-1. **Common problems.** Table B-1 lists problems and what to do about each:
 <!-- widths: 36 64 -->
 | Problem | What to do |
 | --- | --- |
-| BaseWorks or Setup says it couldn't download CutWorks. | Check the internet connection, then try again (paragraph 1-2). |
-| CutWorks never gets new versions. | It was installed without BaseWorks. Install it through BaseWorks (paragraph 1-24). |
+| BaseWorks or Setup says it couldn't download ClipWorks. | Check the internet connection, then try again (paragraph 1-2). |
+| ClipWorks never gets new versions. | It was installed without BaseWorks. Install it through BaseWorks (paragraph 1-24). |
 | Windows says the program is unrecognized. | Choose More info, then Run anyway. The program is not code-signed. |
 | A clip shows OFFLINE or MEDIA OFFLINE. | The file moved or was renamed. Relink it (paragraph 2-13). |
 | Playback stutters on a clip. | Generate a proxy for it (paragraph 2-14). |
@@ -1295,13 +1295,13 @@ B-1. **Common problems.** Table B-1 lists problems and what to do about each:
 | An AI tool says MODEL NOT INSTALLED. | Press DOWNLOAD. The model is fetched once and then works offline. |
 | Face Refinement, Magic Mask, or Depth refuses. | Switch the node graph to CLIP and select a video clip (paragraph 10-7). |
 | Tracking says Lost the track. | Move the window onto something with clear detail, then track again. |
-| An agent can't connect. | In Settings > AI AGENTS, press CONNECT IN BASEWORKS and connect the AI app again, then restart it. Only the first open copy of CutWorks takes agents (paragraph 10-13). |
+| An agent can't connect. | In Settings > AI AGENTS, press CONNECT IN BASEWORKS and connect the AI app again, then restart it. Only the first open copy of ClipWorks takes agents (paragraph 10-13). |
 | A render failed. | The job's error says why. Fix it, then REQUEUE the job. |
 Table: Table B-1. Common problems.
 
 B-2. **Known limits.** Keep the following in mind:
 
-- CutWorks does not save automatically or keep backups (paragraph 1-21).
+- ClipWorks does not save automatically or keep backups (paragraph 1-21).
 - The loudness readout is an estimate, not a certified meter (paragraph 8-2).
 - Frame blend and optical flow speed changes, temporal noise reduction, and motion blur show in the viewer only when it is stopped (paragraph I-3).
 - Timeline export carries only cuts, dissolves, and speed changes (paragraph 9-16).

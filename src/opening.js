@@ -1,4 +1,4 @@
-// What CutWorks shows when it opens (boot.js), from the version the user last saw (recorded when they close it):
+// What ClipWorks shows when it opens (boot.js), from the version the user last saw (recorded when they close it):
 // none recorded (the very first open, or a copy from before the record) -> the welcome tour (WELCOME.md), never the changelog;
 // recorded and older than this version -> What's new (CHANGELOG.md's notes since then); the same or newer -> nothing.
 // Shared by the page (window.Opening) and by qa/welcome-check.mjs (require).

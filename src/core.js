@@ -94,10 +94,10 @@ App.off = (evt, fn) => { App.listeners[evt] = (App.listeners[evt] || []).filter(
 App.emit = (evt, data) => { for (const fn of (App.listeners[evt] || []).slice()) { try { fn(data); } catch (e) { console.error(evt, e); } } };
 
 /* ---------------- project model ---------------- */
-// A project file is JSON with this format id, saved as .cutworks. Projects saved before the rename (.bfproj files with the
-// old id) still open, and are saved with the new id from then on.
-const PROJECT_FORMAT = 'cutworks-project', PROJECT_FORMATS_OLD = ['bifrost-studio-project'];
-const PROJECT_FILTERS = [{ name: 'CutWorks project', extensions: ['cutworks', 'bfproj'] }];
+// A project file is JSON with this format id, saved as .clipworks. Projects saved under the earlier names (.cutworks and .bfproj files with the
+// old ids) still open (legacy types, read only), and are saved as .clipworks with the new id from then on.
+const PROJECT_FORMAT = 'clipworks-project', PROJECT_FORMATS_OLD = ['bifrost-studio-project', 'cutworks-project'];
+const PROJECT_FILTERS = [{ name: 'ClipWorks project', extensions: ['clipworks', 'cutworks', 'bfproj'] }];
 function newTimeline(name, fps) {
   return {
     id: uid('tl_'), name, fps,
@@ -159,7 +159,7 @@ function updateTitle() {
   $('#ro-project').textContent = p.name + (App.dirty ? ' *' : '');
   $('#ro-timeline').textContent = App.tl().name;
   $('#ro-format').textContent = `${p.width} ${p.height} ${App.fps()}`;
-  const t = `${p.name}${App.dirty ? ' *' : ''} - CutWorks - Video editor`; if (t !== updateTitle.last) { updateTitle.last = t; host.setTitle(t); } // runs on every timeline change
+  const t = `${p.name}${App.dirty ? ' *' : ''} - ClipWorks - Video editor`; if (t !== updateTitle.last) { updateTitle.last = t; host.setTitle(t); } // runs on every timeline change
 }
 App.updateTitle = updateTitle; App.on('timeline', updateTitle); // the top bar follows timeline switches, including undo
 
@@ -230,10 +230,10 @@ const projectsDir = () => host.workDir('Projects');
 App.save = async (as = false) => {
   let path = App.projectPath;
   if (!path || as) {
-    const dir = await projectsDir(), file = (App.project.name || 'Project') + '.cutworks';
-    path = await host.saveDialog({ title: 'Save project', defaultPath: dir ? `${dir}\\${file}` : file, filters: [{ name: 'CutWorks project', extensions: ['cutworks'] }] });
+    const dir = await projectsDir(), file = (App.project.name || 'Project') + '.clipworks';
+    path = await host.saveDialog({ title: 'Save project', defaultPath: dir ? `${dir}\\${file}` : file, filters: [{ name: 'ClipWorks project', extensions: ['clipworks'] }] });
     if (!path) return false;
-    App.project.name = path.split(/[\\/]/).pop().replace(/\.(cutworks|bfproj)$/i, '');
+    App.project.name = path.split(/[\\/]/).pop().replace(/\.(clipworks|cutworks|bfproj)$/i, '');
   }
   App.project.saved = new Date().toISOString();
   await host.writeText(path, JSON.stringify(App.project, null, 1));
@@ -243,7 +243,7 @@ App.save = async (as = false) => {
 App.exportArchive = async (dir) => {
   const from = dir ? null : await projectsDir();
   dir = dir || (await host.openDialog({ title: 'Choose where to put the project archive', ...(from ? { defaultPath: from } : {}), properties: ['openDirectory', 'createDirectory'] }))[0]; if (!dir) return null;
-  const name = (App.project.name || 'Project').replace(/[\\/:*?"<>|]/g, '_'), root = `${dir}\\${name}.cutworks-archive`, p = deepClone(App.project), used = new Map(), taken = new Set();
+  const name = (App.project.name || 'Project').replace(/[\\/:*?"<>|]/g, '_'), root = `${dir}\\${name}.clipworks-archive`, p = deepClone(App.project), used = new Map(), taken = new Set();
   const place = (src, sub) => { if (used.has(src)) return used.get(src); const base = src.split(/[\\/]/).pop(); let n = base, k = 1; while (taken.has(`${sub}/${n}`)) n = base.replace(/(\.[^.]+)?$/, `_${k++}$1`); taken.add(`${sub}/${n}`); used.set(src, `${sub}/${n}`); return used.get(src); };
   for (const m of p.media) if (m.path) m.relPath = place(m.path, 'media');
   const grades = [...p.timelines.flatMap(t => [t.grade, ...t.clips.map(c => c.grade)]), ...(p.groups || []).flatMap(g => [g.pre, g.post]), ...p.media.map(m => m.grade)].filter(Boolean);
@@ -251,7 +251,7 @@ App.exportArchive = async (dir) => {
   let k = 0; for (const [src, rel] of used) { toast(`Archiving ${++k} of ${used.size}`); await host.copyFile(src, `${root}\\${rel.replace(/\//g, '\\')}`); }
   for (const m of p.media) { if (m.relPath) m.path = `${root}\\${m.relPath.replace(/\//g, '\\')}`; delete m.proxy; delete m.thumb; delete m.filmstrip; } // the caches rebuild on the other machine
   for (const g of grades) for (const n of Grade.allNodes(g)) if (n.lut && n.lut.relPath) n.lut.path = `${root}\\${n.lut.relPath.replace(/\//g, '\\')}`;
-  const file = `${root}\\${name}.cutworks`; await host.writeText(file, JSON.stringify(p, null, 1)); toast(`Archived ${used.size} files to ${name}.cutworks-archive`); return file;
+  const file = `${root}\\${name}.clipworks`; await host.writeText(file, JSON.stringify(p, null, 1)); toast(`Archived ${used.size} files to ${name}.clipworks-archive`); return file;
 };
 // an archive that was moved: media and LUTs are found beside the project file by their archive-relative paths
 App.relinkArchive = async (p, file) => {
@@ -267,7 +267,7 @@ App.open = async () => {
 App.openPath = async (path) => {
   try {
     const p = JSON.parse(await host.readText(path));
-    if (p.format !== PROJECT_FORMAT && !PROJECT_FORMATS_OLD.includes(p.format)) throw new Error('Not a CutWorks project');
+    if (p.format !== PROJECT_FORMAT && !PROJECT_FORMATS_OLD.includes(p.format)) throw new Error('Not a ClipWorks project');
     p.format = PROJECT_FORMAT; // an older project is saved with the new id
     await App.relinkArchive(p, path);
     App.loadProject(p, path); App.addRecent(path); toast(`Opened ${p.name}`); return true;
@@ -282,8 +282,8 @@ App.addRecent = (path) => {
   try { localStorage.setItem('bf.recent', JSON.stringify(list.slice(0, 24))); } catch (e) {}
 };
 /* AI agents: while the app is open, any MCP client (the open standard Claude Code, Codex, Claude Desktop, Cursor, Gemini CLI and
-   VS Code speak) works on the project through CutWorks' local server, which needs its key (main.js, mcp-agent.js). BaseWorks
-   connects AI apps to all the Works apps at once (its AI apps page): this shows the ones it connected CutWorks to, as it last saw
+   VS Code speak) works on the project through ClipWorks' local server, which needs its key (main.js, mcp-agent.js). BaseWorks
+   connects AI apps to all the Works apps at once (its AI apps page): this shows the ones it connected ClipWorks to, as it last saw
    them (install.json, read each time the panel opens), and Connect in BaseWorks opens that page. Any other app takes a snippet.
    In Settings, and from the Project Manager. */
 App.agentPanel = () => {
@@ -296,16 +296,16 @@ App.agentPanel = () => {
   async function render() {
     const s = await host.agentStatus(); snips = s.snippets; show(); msg.textContent = s.note;
     suite.replaceChildren(...(s.suitePath ? [
-      el('div', { class: 'hint' }, 'AI apps reach CutWorks through BaseWorks, which connects them to all your Works apps at once.'),
+      el('div', { class: 'hint' }, 'AI apps reach ClipWorks through BaseWorks, which connects them to all your Works apps at once.'),
       el('div', { class: 'prop', style: 'grid-template-columns:minmax(0,1fr) auto;gap:6px' },
         el('div', null, el('div', { style: 'color:var(--fg)' }, s.connected.length ? `Connected to ${names(s.connected)}.` : 'Not connected to an AI app yet.'),
           el('div', { class: 'hint', style: 'font-size:11px' }, 'As BaseWorks last saw it.')),
         el('button', { class: 'btn sm outline', onclick: openSuite }, 'Connect in BaseWorks'))]
-      : [el('div', { class: 'hint' }, s.managed ? 'Update BaseWorks to connect AI apps from its AI apps page.' : 'Install CutWorks through BaseWorks to connect AI apps in one click, or copy the setup below into your AI app.')]));
+      : [el('div', { class: 'hint' }, s.managed ? 'Update BaseWorks to connect AI apps from its AI apps page.' : 'Install ClipWorks through BaseWorks to connect AI apps in one click, or copy the setup below into your AI app.')]));
   }
   render();
   return el('div', { style: 'display:grid;gap:8px' },
-    el('div', { class: 'hint' }, 'AI agents can work on the open project over MCP, an open standard: read clips, transcripts, frames and sound levels; cut, grade, mix, subtitle and render. Every change can be undone. The AI app opens CutWorks when it needs it.'),
+    el('div', { class: 'hint' }, 'AI agents can work on the open project over MCP, an open standard: read clips, transcripts, frames and sound levels; cut, grade, mix, subtitle and render. Every change can be undone. The AI app opens ClipWorks when it needs it.'),
     suite, msg,
     el('div', { class: 'prop', style: 'grid-template-columns:110px minmax(0,1fr) auto;gap:6px' }, el('span', null, 'Other apps'), kind, el('button', { class: 'btn sm outline', onclick: async () => { await host.copy(code.textContent); toast('Copied'); } }, 'Copy')),
     code);
@@ -451,7 +451,7 @@ App.welcomeTour = (steps, version) => new Promise(resolve => {
   const text = el('div', { style: 'display:grid;gap:6px;color:var(--muted);font-size:13px;line-height:1.45' });
   const finish = () => { if (done) return; done = true; removeEventListener('keydown', esc, true); App.markSeen(version); resolve(); };
   const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); p.close(); finish(); } };
-  const p = popup('Welcome to CutWorks', el('div', { style: 'display:grid;gap:8px;align-content:start;min-height:132px' }, count, head, text), [
+  const p = popup('Welcome to ClipWorks', el('div', { style: 'display:grid;gap:8px;align-content:start;min-height:132px' }, count, head, text), [
     { label: 'Skip tour', on: finish },
     { label: 'Back', keep: true, on: () => { if (i > 0) { i--; show(); } } },
     { label: 'Next', cls: 'primary', keep: true, on: close => { if (i < steps.length - 1) { i++; show(); } else { close(); finish(); } } }],
@@ -467,12 +467,12 @@ App.welcomeTour = (steps, version) => new Promise(resolve => {
 App.whatsNew = (notes, version) => {
   if (!notes.length) return App.markSeen(version);
   const mark = () => App.markSeen(version);
-  popup(`What's new in CutWorks ${version}`, el('ul', { style: 'margin:0;padding-left:18px;display:grid;gap:6px;max-width:440px;color:var(--muted)' }, notes.map(n => el('li', null, n))),
+  popup(`What's new in ClipWorks ${version}`, el('ul', { style: 'margin:0;padding-left:18px;display:grid;gap:6px;max-width:440px;color:var(--muted)' }, notes.map(n => el('li', null, n))),
     [{ label: 'Got it', cls: 'primary', on: mark }], { onClose: mark });
 };
 
 /* ---------------- theme (Light, Dark or High contrast, plus one live app colour; both saved per user) ----------------
-   data-theme on <html> picks the neutral tokens in styles.css. The accent is the app colour: 'theme' is CutWorks' own #7C4DFF,
+   data-theme on <html> picks the neutral tokens in styles.css. The accent is the app colour: 'theme' is ClipWorks' own #7C4DFF,
    the other swatches and the hue slider are other choices. --app and --accent point at the same colour; --on-app and
    --on-accent are dark or white text, whichever contrasts more with it. */
 const APP_COLOR = [124, 77, 255]; // #7C4DFF
@@ -510,7 +510,7 @@ function openSettings() {
   const slider = el('input', { type: 'range', min: 0, max: 359, value: typeof Theme.hue === 'number' ? Theme.hue : 32, style: 'width:100%' });
   const sw = el('div', { class: 'swatches' }, [...Theme.presets, 'white', 'black'].map(h => {
     const rgb = Theme.rgbOf(h);
-    return el('button', { class: Theme.hue === h ? 'sel' : '', style: { background: `rgb(${rgb})` }, title: h === 'theme' ? 'CutWorks violet' : String(h), onclick: e => { Theme.apply(h); if (typeof h === 'number') slider.value = h; [...sw.children].forEach(c => c.classList.remove('sel')); e.currentTarget.classList.add('sel'); } });
+    return el('button', { class: Theme.hue === h ? 'sel' : '', style: { background: `rgb(${rgb})` }, title: h === 'theme' ? 'ClipWorks violet' : String(h), onclick: e => { Theme.apply(h); if (typeof h === 'number') slider.value = h; [...sw.children].forEach(c => c.classList.remove('sel')); e.currentTarget.classList.add('sel'); } });
   }));
   slider.addEventListener('input', () => { Theme.apply(Number(slider.value)); [...sw.children].forEach(c => c.classList.remove('sel')); });
   const modeBtns = el('div', { class: 'tabs-seg', style: 'border:1px solid var(--rule);border-radius:5px;overflow:hidden' }, Theme.modes.map(([id, label]) =>
@@ -864,13 +864,13 @@ App.renderBottom = renderBottom;
 
 /* ---------------- the spine: switcher and utilities ---------------- */
 // the six Works apps with their catalog codes and colours (WORKS-IDENTITY.md); ids are the ones main.js (works:open-app) takes
-App.WORKS = [['baseworks', 'BaseWorks', 'Ba', '#F5B400'], ['cutworks', 'CutWorks', 'Cu', '#7C4DFF'], ['roadworks', 'RoadWorks', 'Ro', '#0FA3A0'],
+App.WORKS = [['baseworks', 'BaseWorks', 'Ba', '#F5B400'], ['clipworks', 'ClipWorks', 'Cl', '#7C4DFF'], ['roadworks', 'RoadWorks', 'Ro', '#0FA3A0'],
   ['voxworks', 'VoxWorks', 'Vo', '#FF6A13'], ['capworks', 'CapWorks', 'Ca', '#1F7FFF'], ['leafworks', 'LeafWorks', 'Le', '#23A55A']];
 function renderSpine() {
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const sw = $('#switcher');
   sw.replaceChildren(...App.WORKS.map(([id, name, code, col]) => el('button', {
-    type: 'button', 'data-app': id, title: name, 'aria-label': name, 'aria-current': id === 'cutworks' ? 'true' : null,
+    type: 'button', 'data-app': id, title: name, 'aria-label': name, 'aria-current': id === 'clipworks' ? 'true' : null,
     style: { background: col, color: Theme.onColor(rgb(col)) }, onclick: () => App.openWorksApp(id)
   }, code)));
   $('#utils').replaceChildren(
@@ -879,10 +879,10 @@ function renderSpine() {
     iconBtn('key', 'Keyboard customization', App.keyboardSettings),
     iconBtn('gear', 'Settings', openSettings));
   // which apps can be opened from here (main.js works:apps): the ones that can't are dimmed
-  host.worksApps().then(m => { for (const b of sw.children) b.classList.toggle('na', b.dataset.app !== 'cutworks' && !(m && m[b.dataset.app])); }).catch(() => {});
+  host.worksApps().then(m => { for (const b of sw.children) b.classList.toggle('na', b.dataset.app !== 'clipworks' && !(m && m[b.dataset.app])); }).catch(() => {});
 }
 App.openWorksApp = async id => {
-  if (id === 'cutworks') return;
+  if (id === 'clipworks') return;
   const r = await host.worksOpen(id);
   if (r && r.message) toast(r.message);
 };
@@ -894,7 +894,7 @@ App.showWelcome = async () => { const c = await host.changelog(); App.welcomeTou
 App.showWhatsNew = async () => { const c = await host.changelog(), notes = Opening.notes(c.text, '', c.version); if (notes.length) App.whatsNew(notes, c.version); else toast('Nothing new to show'); };
 
 /* ---------------- Ctrl K: the command list ---------------- */
-// Everything here is a command CutWorks already has: pages, the current page's panels, project and file actions, render, settings,
+// Everything here is a command ClipWorks already has: pages, the current page's panels, project and file actions, render, settings,
 // the tour, its keyboard shortcuts, and opening another Works app.
 App.commands = () => {
   const out = [], add = (label, hint, run) => out.push({ label, hint, run });
@@ -908,7 +908,7 @@ App.commands = () => {
   add('Welcome tour', 'Help', App.showWelcome); add('What\'s new', 'Help', App.showWhatsNew);
   const done = new Set(['Save project', 'Save project as', 'Open project', 'New project', 'Import media', 'Undo', 'Redo']);
   for (const [group, acts] of App.ACTIONS) if (group !== 'Pages') for (const [key, label] of acts) if (!done.has(label)) add(label, keyOf(key), () => App.runKey(key, { key, code: '', target: document.body, preventDefault() {}, stopPropagation() {} }));
-  for (const [id, name] of App.WORKS) if (id !== 'cutworks') add(`Open ${name}`, 'Works app', () => App.openWorksApp(id));
+  for (const [id, name] of App.WORKS) if (id !== 'clipworks') add(`Open ${name}`, 'Works app', () => App.openWorksApp(id));
   return out;
 };
 App.openCommands = () => {
@@ -928,7 +928,7 @@ App.openCommands = () => {
     else if (e.key === 'Enter') { e.preventDefault(); if (shown[hi]) run(shown[hi]); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); p.close(); }
   });
-  const p = popup('CutWorks commands', el('div', { class: 'pal', style: 'margin:-14px -16px' }, input, list), [], { cls: 'palette', onClose: () => { App.cmdOpen = false; } });
+  const p = popup('ClipWorks commands', el('div', { class: 'pal', style: 'margin:-14px -16px' }, input, list), [], { cls: 'palette', onClose: () => { App.cmdOpen = false; } });
   App.cmdOpen = true; const close0 = p.close; p.close = () => { App.cmdOpen = false; close0(); };
   draw(); input.focus();
 };

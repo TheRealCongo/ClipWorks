@@ -1,4 +1,4 @@
-Licence texts for npm packages inside CutWorks that ship no licence file of their own
+Licence texts for npm packages inside ClipWorks that ship no licence file of their own
 (scripts/third-party-notices.mjs reads <package name>.txt from here):
 
 - onnxruntime-web.txt, onnxruntime-common.txt: ONNX Runtime's MIT licence (Copyright (c) Microsoft Corporation),

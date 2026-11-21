@@ -1,4 +1,4 @@
-/* CutWorks, Spine look: a solid app-colour spine on the left, a top bar, a toolbar, the panels and a status bar.
+/* ClipWorks, Spine look: a solid app-colour spine on the left, a top bar, a toolbar, the panels and a status bar.
    Light, Dark and High contrast themes set the tokens below (data-theme on <html>, core.js Theme). The viewer, the timeline,
    the scopes and the node graphs are the dark work area and keep their own dark ground in every theme (.work-area tokens). */
 :root, :root[data-theme="light"] {

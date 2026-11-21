@@ -57,7 +57,7 @@ const AI = window.AI = {
     if (!need.length) return true; const mb = need.reduce((s, m) => s + m.mb, 0), n = AI.NEEDS[f] || { name: 'This tool' }, one = need.length === 1;
     const go = await new Promise(res => popup('Model not installed', el('div', { style: 'display:grid;gap:6px;max-width:440px' },
       el('p', { style: 'margin:0;color:var(--muted)' }, `${n.name} ${n.plural ? 'need' : 'needs'} ${need.map(m => m.label).join(' and ')}, which ${one ? 'isn\'t' : 'aren\'t'} installed on this computer.`),
-      el('p', { class: 'hint', style: 'margin:0' }, `Download ${one ? 'it' : 'them'} now? About ${mb < 1 ? 1 : Math.round(mb)} MB, kept with CutWorks' settings and used offline after that.`)),
+      el('p', { class: 'hint', style: 'margin:0' }, `Download ${one ? 'it' : 'them'} now? About ${mb < 1 ? 1 : Math.round(mb)} MB, kept with ClipWorks' settings and used offline after that.`)),
       [{ label: 'Cancel', on: () => res(false) }, { label: 'Download', cls: 'primary', on: () => res(true) }], { onClose: () => res(false) }));
     if (!go) return false;
     const msg = el('div', { class: 'mono' }, 'Starting...'), pp = popup('Downloading', msg, []); AI._mp = (n, got, total) => { msg.textContent = `${n}  ${(got / 1048576).toFixed(0)} / ${(total / 1048576 || 0).toFixed(0)} MB`; };
@@ -491,7 +491,7 @@ const AI = window.AI = {
   async cbtReference(opts) {
     const r = opts.reference, m = r && App.media(r), path = m ? m.path : r;
     if (!path) throw new Error('Chatterbox needs a reference clip: a few seconds of the voice to speak in (5 to 10 seconds of clear speech works best)');
-    if (!m && !App.isMedia(path)) throw new Error('The reference clip must be an audio or video file'); /* a path from an agent reaches ffmpeg only if it is media CutWorks could import */
+    if (!m && !App.isMedia(path)) throw new Error('The reference clip must be an audio or video file'); /* a path from an agent reaches ffmpeg only if it is media ClipWorks could import */
     if (!await host.exists(path)) throw new Error(`The reference clip ${path} can't be found`);
     return { path, start: Math.max(0, Number(opts.refStart) || 0), seconds: clamp(Number(opts.refSeconds) || AI.CBT.REF, 1, 30) };
   },

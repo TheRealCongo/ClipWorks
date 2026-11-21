@@ -268,7 +268,7 @@ const Grade = window.Grade = {
   fromWork: (cm, outp, v) => outp === 'work' ? v : cm ? Grade.CM.fromWorking(cm, outp, v) : Grade.outputTransform(outp, v),
 
   RB: 0.5 / 255, // renders: ffmpeg's lut3d truncates 8-bit results, so tables for it carry half a level (truncation then rounds, as the viewer does)
-  toCube(s, title = 'CutWorks grade', bias = 0) {
+  toCube(s, title = 'ClipWorks grade', bias = 0) {
     const N = (s && s.size) || Grade.SIZE, d = Grade.bake(s); const lines = [`TITLE "${title}"`, `LUT_3D_SIZE ${N}`, 'DOMAIN_MIN 0 0 0', 'DOMAIN_MAX 1 1 1'];
     for (let i = 0; i < N * N * N; i++) lines.push(`${(d[i * 4] + bias).toFixed(6)} ${(d[i * 4 + 1] + bias).toFixed(6)} ${(d[i * 4 + 2] + bias).toFixed(6)}`);
     return lines.join('\n') + '\n';
@@ -410,7 +410,7 @@ const Grade = window.Grade = {
     if (Grade.bakeCache.size > 64) Grade.bakeCache.delete(Grade.bakeCache.keys().next().value);
     Grade.bakeCache.set(k, out); return out;
   },
-  keyCube(q, bias = 0) { const N = Grade.SIZE, d = Grade.bakeKey(q), lines = ['TITLE "CutWorks key"', `LUT_3D_SIZE ${N}`]; for (let i = 0; i < N * N * N; i++) { const v = (d[i * 4] + bias).toFixed(6); lines.push(`${v} ${v} ${v}`); } return lines.join('\n') + '\n'; },
+  keyCube(q, bias = 0) { const N = Grade.SIZE, d = Grade.bakeKey(q), lines = ['TITLE "ClipWorks key"', `LUT_3D_SIZE ${N}`]; for (let i = 0; i < N * N * N; i++) { const v = (d[i * 4] + bias).toFixed(6); lines.push(`${v} ${v} ${v}`); } return lines.join('\n') + '\n'; },
   /* Tracking: per source frame [dx, dy, scale, rotation°] of the node's windows about the tracked point (ref); ends hold. */
   trackAt(tr, F) { if (!tr || !tr.d || !tr.d.length) return null; return tr.d[clamp(Math.round(F) - tr.start, 0, tr.d.length - 1)]; },
   winAt(w, tr, F) {

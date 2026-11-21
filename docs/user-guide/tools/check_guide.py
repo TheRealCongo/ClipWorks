@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the CutWorks user guide PDF built by build_guide.py.
+"""Check the ClipWorks user guide PDF built by build_guide.py.
 
 Usage:  python3 check_guide.py GUIDE.pdf
 Requires: pdfplumber.

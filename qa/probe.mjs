@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { Driver, wait } from './driver.mjs';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..');
-const d = new Driver(path.join(ROOT, 'qa-runs', 'probe-' + Date.now()), { port: 9474, models: path.join(process.env.APPDATA || '', 'CutWorks', 'models') });
+const d = new Driver(path.join(ROOT, 'qa-runs', 'probe-' + Date.now()), { port: 9474, models: path.join(process.env.APPDATA || '', 'ClipWorks', 'models') });
 try {
   await d.start();
   console.log('startPopups', JSON.stringify(d.startPopups));

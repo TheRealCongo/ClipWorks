@@ -1,22 +1,22 @@
-// Builds a portable copy of CutWorks to share: dist/CutWorks/ (Electron runtime, the app, ffmpeg) and a zip of it.
+// Builds a portable copy of ClipWorks to share: dist/ClipWorks/ (Electron runtime, the app, ffmpeg) and a zip of it.
 // Run from the project folder: node scripts/package.js
 // Needs: npm's electron in node_modules, and ffmpeg/ffprobe (with whisper) on PATH or named by WORKS_FFMPEG / WORKS_FFPROBE.
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const ROOT = path.join(__dirname, '..'), DIST = path.join(ROOT, 'dist'), OUT = path.join(DIST, 'CutWorks'), ZIP = path.join(DIST, 'CutWorks.zip');
+const ROOT = path.join(__dirname, '..'), DIST = path.join(ROOT, 'dist'), OUT = path.join(DIST, 'ClipWorks'), ZIP = path.join(DIST, 'ClipWorks.zip');
 const which = n => fs.realpathSync(execFileSync('where', [n], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).find(Boolean).trim());
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 // the Electron runtime, renamed, without its default app (Electron runs resources/app instead)
 fs.cpSync(path.join(ROOT, 'node_modules', 'electron', 'dist'), OUT, { recursive: true, filter: s => !s.endsWith('default_app.asar') });
-fs.renameSync(path.join(OUT, 'electron.exe'), path.join(OUT, 'CutWorks.exe'));
+fs.renameSync(path.join(OUT, 'electron.exe'), path.join(OUT, 'ClipWorks.exe'));
 // our icon in place of Electron's (Explorer, shortcuts and pinned taskbar buttons show the exe's icon); build/icon.ico comes from build/icon.svg (scripts/make-icon.js)
-// and CutWorks' version in place of Electron's (the release workflow checks it), and its name (Task Manager shows the file description)
+// and ClipWorks' version in place of Electron's (the release workflow checks it), and its name (Task Manager shows the file description)
 const ICON = path.join(ROOT, 'build', 'icon.ico'), VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-execFileSync(path.join(ROOT, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe'), [path.join(OUT, 'CutWorks.exe'), '--set-icon', ICON, '--set-file-version', VERSION, '--set-product-version', VERSION,
-  '--set-version-string', 'FileDescription', 'CutWorks', '--set-version-string', 'ProductName', 'CutWorks',
+execFileSync(path.join(ROOT, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe'), [path.join(OUT, 'ClipWorks.exe'), '--set-icon', ICON, '--set-file-version', VERSION, '--set-product-version', VERSION,
+  '--set-version-string', 'FileDescription', 'ClipWorks', '--set-version-string', 'ProductName', 'ClipWorks',
   // and its maker and file name in place of Electron's (GitHub, Inc., electron.exe), as Explorer's Details tab shows them
   '--set-version-string', 'CompanyName', 'TheRealCongo', '--set-version-string', 'LegalCopyright', 'Copyright 2026 TheRealCongo',
-  '--set-version-string', 'OriginalFilename', 'CutWorks.exe', '--set-version-string', 'InternalName', 'CutWorks'], { windowsHide: true });
+  '--set-version-string', 'OriginalFilename', 'ClipWorks.exe', '--set-version-string', 'InternalName', 'ClipWorks'], { windowsHide: true });
 // which runtime this is: Electron's version plus our icon in its exe, the runtime part's version in a release's manifest (scripts/release.js)
 { const electronV = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', 'electron', 'package.json'), 'utf8')).version;
   const iconId = require('crypto').createHash('sha256').update(fs.readFileSync(ICON)).digest('hex').slice(0, 8);
@@ -34,7 +34,7 @@ fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify(pkg, null, 2));
     'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:', '',
     'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.', '',
     'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.', ''].join('\r\n')); }
-for (const f of ['main.js', 'preload.js', 'installer.html', 'installer-preload.js', 'mcp-agent.js', 'mcp-stdio.js', 'CHANGELOG.md', 'WELCOME.md', 'LICENSE']) fs.copyFileSync(path.join(ROOT, f), path.join(APP, f)); // the welcome tour and What's new (src/boot.js); CutWorks' own MIT licence
+for (const f of ['main.js', 'preload.js', 'installer.html', 'installer-preload.js', 'mcp-agent.js', 'mcp-stdio.js', 'CHANGELOG.md', 'WELCOME.md', 'LICENSE']) fs.copyFileSync(path.join(ROOT, f), path.join(APP, f)); // the welcome tour and What's new (src/boot.js); ClipWorks' own MIT licence
 fs.cpSync(path.join(ROOT, 'src'), path.join(APP, 'src'), { recursive: true });
 // the fonts the page links from node_modules (src/index.html): each linked stylesheet, the font files it names, and its package's licence
 for (const m of fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8').matchAll(/href="\.\.\/node_modules\/([^"]+\.css)"/g)) {
@@ -43,7 +43,7 @@ for (const m of fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8').ma
   for (const u of fs.readFileSync(css, 'utf8').matchAll(/url\(\.\/(files\/[^)]+)\)/g)) fs.copyFileSync(path.join(dir, u[1]), path.join(to, u[1]));
   for (const l of fs.readdirSync(dir).filter(n => /^licen[cs]e/i.test(n))) fs.copyFileSync(path.join(dir, l), path.join(to, l));
 }
-// the tool list AI apps get before CutWorks has run with agents (Works Connector's --default-tools), made from the page's own tools
+// the tool list AI apps get before ClipWorks has run with agents (Works Connector's --default-tools), made from the page's own tools
 { const AG = require(path.join(ROOT, 'mcp-agent.js')); fs.writeFileSync(path.join(APP, AG.DEFAULT_TOOLS_FILE), JSON.stringify(AG.toolsFromSource(ROOT, VERSION))); }
 // ffmpeg and ffprobe (GPL: their licence and readme travel with them). The shared build in vendor/ffmpeg is preferred: the two
 // programs share one set of libraries (the DLLs beside them) instead of each carrying a copy, about 200 MB less.
@@ -59,7 +59,7 @@ for (const [n, to] of [['LICENSE', 'FFMPEG-LICENSE.txt'], ['README.txt', 'FFMPEG
 fs.copyFileSync(path.join(ROOT, 'README-SHARE.txt'), path.join(OUT, 'README.txt')); // quick start and licences
 // the licences of the npm packages inside the app (ONNX Runtime Web and what its build bundles)
 execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'third-party-notices.mjs'), path.join(OUT, 'THIRD-PARTY-NOTICES.txt')], { stdio: 'inherit', windowsHide: true });
-fs.copyFileSync(path.join(ROOT, 'docs', 'user-guide', 'CutWorks User Guide.pdf'), path.join(OUT, 'CutWorks User Guide.pdf')); // the how-to
+fs.copyFileSync(path.join(ROOT, 'docs', 'user-guide', 'ClipWorks User Guide.pdf'), path.join(OUT, 'ClipWorks User Guide.pdf')); // the how-to
 // one zip (Windows' own tar writes zip files)
 fs.rmSync(ZIP, { force: true });
 execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', path.basename(ZIP), path.basename(OUT)], { cwd: DIST, windowsHide: true, stdio: 'inherit' }); // Windows' tar, not a Git or MSYS one

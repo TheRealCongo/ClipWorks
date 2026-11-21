@@ -1,6 +1,6 @@
-// CutWorks Setup: a small installer that downloads the newest release and hands over to the app's own install window.
+// ClipWorks Setup: a small installer that downloads the newest release and hands over to the app's own install window.
 // It reads manifest.json from the release, downloads the runtime, ffmpeg and app parts (checking each against its SHA-256),
-// unpacks them into a temporary folder, runs CutWorks.exe from there (which shows the install window, or installs
+// unpacks them into a temporary folder, runs ClipWorks.exe from there (which shows the install window, or installs
 // without one when given --install-to=...), then removes the temporary folder.
 // Built by scripts/release.js with Windows' own C# compiler (C# 5, .NET Framework 4.x), so it needs nothing installed.
 // --source=<url> reads the release from another place (tests use a local server); other arguments go to the install.
@@ -51,7 +51,7 @@ class SetupForm : Form {
     var pass = new List<string>();
     foreach (var a in args) { if (a.StartsWith("--source=")) source = a.Substring(9).TrimEnd('/') + "/"; else pass.Add(a); }
     this.args = pass.ToArray();
-    Text = "CutWorks Setup";
+    Text = "ClipWorks Setup";
     try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
     FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
     BackColor = Bg; ForeColor = Fg; DoubleBuffered = true; Font = new Font("Segoe UI", 9f);
@@ -67,7 +67,7 @@ class SetupForm : Form {
 
   protected override void OnPaint(PaintEventArgs e) {
     var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-    using (var f = new Font("Segoe UI Semibold", 13f)) TextRenderer.DrawText(g, "CUTWORKS", f, new Point(18, 20), Fg);
+    using (var f = new Font("Segoe UI Semibold", 13f)) TextRenderer.DrawText(g, "CLIPWORKS", f, new Point(18, 20), Fg);
     using (var f = new Font("Segoe UI", 9f)) TextRenderer.DrawText(g, "SETUP", f, new Point(20, 44), Dim);
     using (var p = new Pen(Rule)) g.DrawLine(p, 0, 74, ClientSize.Width, 74);
     using (var f = new Font("Segoe UI", 10f)) TextRenderer.DrawText(g, status, f, new Rectangle(20, 90, ClientSize.Width - 40, 22), failed ? Bad : Fg, TextFormatFlags.EndEllipsis);
@@ -80,7 +80,7 @@ class SetupForm : Form {
   void Work() {
     try {
       Say("Finding the newest version...", source);
-      var wc = new WebClient(); wc.Headers.Add("User-Agent", "CutWorksSetup"); wc.Encoding = System.Text.Encoding.UTF8;
+      var wc = new WebClient(); wc.Headers.Add("User-Agent", "ClipWorksSetup"); wc.Encoding = System.Text.Encoding.UTF8;
       var m = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(wc.DownloadString(source + "manifest.json"));
       string version = (string)m["version"];
       var parts = new List<Part>();
@@ -88,13 +88,13 @@ class SetupForm : Form {
         var p = (Dictionary<string, object>)m[key];
         parts.Add(new Part { Name = key, File = (string)p["file"], Sha256 = ((string)p["sha256"]).ToLowerInvariant(), Size = Convert.ToInt64(p["size"]) });
       }
-      stage = Path.Combine(Path.GetTempPath(), "CutWorksSetup", version);
+      stage = Path.Combine(Path.GetTempPath(), "ClipWorksSetup", version);
       if (Directory.Exists(stage)) Directory.Delete(stage, true);
-      string dl = Path.Combine(stage, "download"), app = Path.Combine(stage, "CutWorks");
+      string dl = Path.Combine(stage, "download"), app = Path.Combine(stage, "ClipWorks");
       Directory.CreateDirectory(dl); Directory.CreateDirectory(app);
       long total = parts.Sum(p => p.Size), done = 0;
       foreach (var p in parts) {
-        string file = Path.Combine(dl, Path.GetFileName(p.File)), label = p.Name == "app" ? "CutWorks" : p.Name == "ffmpeg" ? "ffmpeg" : "the runtime";
+        string file = Path.Combine(dl, Path.GetFileName(p.File)), label = p.Name == "app" ? "ClipWorks" : p.Name == "ffmpeg" ? "ffmpeg" : "the runtime";
         string hash = Download(source + p.File, file, delegate(long got) {
           progress = (done + got) / (double)total * 0.9;
           Say("Downloading " + label + " (version " + version + ")...", string.Format("{0:0} of {1:0} MB", (done + got) / 1048576.0, total / 1048576.0));
@@ -112,7 +112,7 @@ class SetupForm : Form {
       Directory.Delete(dl, true);
       if (cancelled) throw new OperationCanceledException();
       progress = 1; Say("Opening the installer...", "");
-      var psi = new ProcessStartInfo(Path.Combine(app, "CutWorks.exe"), string.Join(" ", args.Select(Quote))) { WorkingDirectory = app, UseShellExecute = false };
+      var psi = new ProcessStartInfo(Path.Combine(app, "ClipWorks.exe"), string.Join(" ", args.Select(Quote))) { WorkingDirectory = app, UseShellExecute = false };
       var child = Process.Start(psi);
       BeginInvoke((MethodInvoker)Hide);
       child.WaitForExit();
@@ -124,7 +124,7 @@ class SetupForm : Form {
       if (cancelled) { ExitCode = 2; BeginInvoke((MethodInvoker)Close); return; }
       ExitCode = 1; failed = true;
       if (args.Any(a => a.StartsWith("--install-to="))) { BeginInvoke((MethodInvoker)Close); return; } // scripted: no one to read it, so exit with code 1
-      string msg = ex is WebException ? "Couldn't download CutWorks. Check the internet connection and run Setup again." : ex.Message;
+      string msg = ex is WebException ? "Couldn't download ClipWorks. Check the internet connection and run Setup again." : ex.Message;
       Say(msg, ex is WebException ? ex.Message : "");
       BeginInvoke((MethodInvoker)delegate { button.Text = "CLOSE"; button.Enabled = true; });
     }
@@ -135,7 +135,7 @@ class SetupForm : Form {
   // Streams the file to disk while hashing it; reports progress in bytes.
   string Download(string url, string file, Action<long> onProgress) {
     var req = (HttpWebRequest)WebRequest.Create(url);
-    req.UserAgent = "CutWorksSetup"; req.AllowAutoRedirect = true; req.Timeout = 60000; req.ReadWriteTimeout = 60000;
+    req.UserAgent = "ClipWorksSetup"; req.AllowAutoRedirect = true; req.Timeout = 60000; req.ReadWriteTimeout = 60000;
     using (var res = (HttpWebResponse)req.GetResponse())
     using (var src = res.GetResponseStream())
     using (var dst = File.Create(file))

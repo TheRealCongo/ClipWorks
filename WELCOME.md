@@ -1,4 +1,4 @@
-<!-- CutWorks shows this as a short tour the very first time someone opens it (instead of What's new), so write it for
+<!-- ClipWorks shows this as a short tour the very first time someone opens it (instead of What's new), so write it for
      them: plain words, one feature per "## " section (five to seven), a line or two each, no file, code or internal names. Each
      line shows as its own paragraph. This note never shows in the app. -->
 
@@ -33,5 +33,5 @@ Every change it makes can be undone, just like yours.
 
 ## Your work and updates
 
-When BaseWorks installed CutWorks, your projects, renders and the files the AI tools make are kept in the CutWorks folder inside your Works folder.
-BaseWorks keeps CutWorks up to date, and after each update a short What's new tells you what changed.
+When BaseWorks installed ClipWorks, your projects, renders and the files the AI tools make are kept in the ClipWorks folder inside your Works folder.
+BaseWorks keeps ClipWorks up to date, and after each update a short What's new tells you what changed.

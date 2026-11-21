@@ -1,4 +1,4 @@
-// QA driver: starts a test copy of CutWorks from the source and drives it through the Chrome DevTools Protocol with real
+// QA driver: starts a test copy of ClipWorks from the source and drives it through the Chrome DevTools Protocol with real
 // input only: mouse presses and releases at screen positions, wheel, key events, typed text and file drops. It never calls the
 // app's functions to act; it reads the app's state to check results. It also watches for exceptions, console errors, crashes
 // and stray "null" / "undefined" / "NaN" text.

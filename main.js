@@ -1,4 +1,4 @@
-// CutWorks main process: window, file access, and every ffmpeg/ffprobe call.
+// ClipWorks main process: window, file access, and every ffmpeg/ffprobe call.
 // All child processes are spawned hidden (no console windows) and killed on quit.
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol, clipboard } = require('electron');
 const { spawn } = require('child_process');
@@ -9,10 +9,10 @@ const os = require('os');
 const crypto = require('crypto');
 const https = require('https');
 
-// Settings, cache, models and agent.json live in %APPDATA%\CutWorks, set here rather than taken from package.json's name
-// (other programs, such as VoxWorks' Send to CutWorks, read agent.json there). A --user-data-dir given on the command line
+// Settings, cache, models and agent.json live in %APPDATA%\ClipWorks, set here rather than taken from package.json's name
+// (other programs, such as VoxWorks' Send to ClipWorks, read agent.json there). A --user-data-dir given on the command line
 // (the QA driver's own folder) is left alone.
-if (!process.argv.some(a => a.startsWith('--user-data-dir='))) app.setPath('userData', path.join(app.getPath('appData'), 'CutWorks'));
+if (!process.argv.some(a => a.startsWith('--user-data-dir='))) app.setPath('userData', path.join(app.getPath('appData'), 'ClipWorks'));
 
 // Media is served through bfmedia:// rather than file:// so that paths longer than 260 characters still load
 // (Node opens them), seeking works (range requests), and CORS headers let WebGL and Web Audio read the frames.
@@ -262,7 +262,7 @@ const PIPER_ZIP = 'piper_windows_amd64.zip', PIPER_VOICE = 'en_US-libritts_r-med
 h('ai:unpack', async () => {
   const zip = path.join(MODELS, PIPER_ZIP), want = CATALOGUE.get(PIPER_ZIP);
   if (!want || !fs.existsSync(zip)) throw new Error('The speech engine has not been downloaded');
-  if (await sha256Of(zip) !== want.sha256) { fs.rmSync(zip, { force: true }); throw new Error('The speech engine download is not the one CutWorks expects (its checksum differs), so it was removed; download it again'); }
+  if (await sha256Of(zip) !== want.sha256) { fs.rmSync(zip, { force: true }); throw new Error('The speech engine download is not the one ClipWorks expects (its checksum differs), so it was removed; download it again'); }
   await run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', MODELS]); return true;
 });
 h('ai:speak', (text, _voice, out, speaker, speed) => new Promise((res, rej) => {
@@ -356,13 +356,13 @@ const fetchModel = (name, onp = () => {}) => {
   const joined = inflight.get(file); if (joined) { joined.listeners.push(onp); return joined.promise; }
   const job = { listeners: [onp] }, progress = (got, total) => { for (const fn of job.listeners) fn(got, total); };
   job.promise = new Promise((resolve, reject) => {
-    const known = CATALOGUE.get(file); if (!known) return reject(new Error(`${file} is not one of CutWorks' models`));
+    const known = CATALOGUE.get(file); if (!known) return reject(new Error(`${file} is not one of ClipWorks' models`));
     fs.mkdirSync(MODELS, { recursive: true }); const dest = path.join(MODELS, file), part = dest + '.part';
     let settled = false;
     const fail = (e, res, out) => { if (settled) return; settled = true; try { if (res) res.destroy(); } catch (e2) {} try { if (out) out.destroy(); } catch (e2) {} try { fs.rmSync(part, { force: true }); } catch (e2) {} reject(e); };
     const get = (u, hops) => {
       if (!/^https:\/\//i.test(u)) return fail(new Error(`Download refused: ${file} was redirected to an address that is not https`));
-      const req = https.get(u, { headers: { 'User-Agent': 'CutWorks' }, timeout: 60000 }, res => {
+      const req = https.get(u, { headers: { 'User-Agent': 'ClipWorks' }, timeout: 60000 }, res => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 8) { res.resume(); let next; try { next = new URL(res.headers.location, u).toString(); } catch (e) { return fail(new Error('Download failed: a bad redirect')); } return get(next, hops + 1); }
         if (res.statusCode !== 200) { res.resume(); return fail(new Error(`Download failed (HTTP ${res.statusCode})`)); }
         const total = Number(res.headers['content-length']) || 0, out = fs.createWriteStream(part), hash = crypto.createHash('sha256'); let got = 0, last = 0;
@@ -372,7 +372,7 @@ const fetchModel = (name, onp = () => {}) => {
           if (settled) return;
           try {
             if (total && got !== total) throw new Error('Download incomplete');
-            if (hash.digest('hex') !== known.sha256) throw new Error(`${file} is not the file CutWorks expects (its checksum differs), so it was not kept`);
+            if (hash.digest('hex') !== known.sha256) throw new Error(`${file} is not the file ClipWorks expects (its checksum differs), so it was not kept`);
             fs.renameSync(part, dest); settled = true; progress(got, got); resolve({ path: dest, size: got });
           } catch (e) { fail(e); }
         }));
@@ -480,7 +480,7 @@ h('fs:clone', async (src, dst, id) => {
     try { fs.mkdirSync(path.dirname(t), { recursive: true }); const a = await md5(f); await fs.promises.copyFile(f, t); const b = await md5(t); if (a !== b) failed.push(rel); sums.push(a + '  ' + rel.replace(/\\/g, '/')); } catch (e) { failed.push(rel); }
     send('clone:progress', { id, done: ++done, total: files.length, file: rel });
   }
-  fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(path.join(root, 'cutworks-clone.md5'), sums.join('\n') + '\n');
+  fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(path.join(root, 'clipworks-clone.md5'), sums.join('\n') + '\n');
   return { root, total: files.length, verified: files.length - failed.length, failed };
 });
 h('fs:tempDir', prefix => fs.mkdtempSync(path.join(CACHE, (prefix || 'job') + '_')));
@@ -514,7 +514,7 @@ function createWindow() {
   const qa = QA_HIDDEN ? { x: Math.min(...require('electron').screen.getAllDisplays().map(d => d.bounds.x)) - 4000, y: 0, skipTaskbar: true, type: 'toolbar' } : {}; // toolbar: a tool window, never on the taskbar or in Alt+Tab
   win = new BrowserWindow({
     width: 1680, height: 1000, minWidth: 1180, minHeight: 720, backgroundColor: '#F4F6F8', show: false,
-    title: 'CutWorks - Video editor', autoHideMenuBar: true, icon: ICON, ...qa,
+    title: 'ClipWorks - Video editor', autoHideMenuBar: true, icon: ICON, ...qa,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, ...(QA_HIDDEN ? { backgroundThrottling: false } : {}) }
   });
   win.removeMenu();
@@ -535,7 +535,7 @@ h('app:copy', text => { clipboard.writeText(String(text)); return true; });
 h('fs:listAudio', dir => { const out = [], ext = /\.(wav|mp3|flac|aiff?|ogg|oga|opus|m4a|aac|webm|wma)$/i, walk = d => { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
   for (const e of es) { if (out.length >= 20000) return; const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (ext.test(e.name)) out.push({ path: p, name: e.name, dir: path.relative(dir, d) }); } }; walk(dir); return out; });
 /* BaseWorks (the launcher for the Works apps) installs and updates this app (the app no longer updates itself) and writes
-   install.json beside the exe. Its dataFolder is the user's work folder, CutWorks in their "Works" folder,
+   install.json beside the exe. Its dataFolder is the user's work folder, ClipWorks in their "Works" folder,
    already made by the launcher: project dialogs start in its Projects folder, the tools' media go in Media, and a project's first
    render location is picked from Renders. A copy without a dataFolder (run from the project folder, installed by the setup program
    or an older launcher) keeps the places it always had. */
@@ -543,7 +543,7 @@ h('fs:listAudio', dir => { const out = [], ext = /\.(wav|mp3|flac|aiff?|ogg|oga|
 const INSTALL_FILE = app.isPackaged ? path.join(path.dirname(process.execPath), 'install.json') : process.env.WORKS_QA_INSTALL || null;
 const INSTALL = (() => { if (!INSTALL_FILE) return {}; try { return JSON.parse(fs.readFileSync(INSTALL_FILE, 'utf8')) || {}; } catch (e) { return {}; } })();
 const DATA = typeof INSTALL.dataFolder === 'string' && path.isAbsolute(INSTALL.dataFolder) ? INSTALL.dataFolder : null;
-// Works Connector, which BaseWorks installs: AI apps reach CutWorks through it (see AI agents below)
+// Works Connector, which BaseWorks installs: AI apps reach ClipWorks through it (see AI agents below)
 const CONNECTOR = typeof INSTALL.connectorPath === 'string' && path.isAbsolute(INSTALL.connectorPath) && fs.existsSync(INSTALL.connectorPath) ? INSTALL.connectorPath : null;
 // A folder for the media the tools make (stems, mattes, recordings, processed audio...), created on first use: Media in the
 // BaseWorks work folder, else one kept with the app's settings.
@@ -559,20 +559,20 @@ h('media:processAudio', async (file, af, out) => { await run(FFMPEG, ['-hide_ban
 /* ---------- AI agents (MCP): any MCP client (Claude Code, Codex, Claude Desktop, Cursor, Gemini CLI, VS Code...) works on the open
    project while the app is open, through the local server in mcp-agent.js: 127.0.0.1 only, port 47811 (or BF_MCP_PORT; a free one
    when another program has it), a key on every MCP request, and agent.json in the settings folder naming the port and key (the
-   connector or bridge and VoxWorks' Send to CutWorks read it), with the tool list beside it in agent-tools.json. AI apps that
+   connector or bridge and VoxWorks' Send to ClipWorks read it), with the tool list beside it in agent-tools.json. AI apps that
    start a command run Works Connector (with BaseWorks) or else the bridge, mcp-stdio.js, with this exe as Node; either opens
-   CutWorks only when an agent uses a tool, not when an AI app starts a session. BaseWorks connects the AI apps (its AI APPS page)
+   ClipWorks only when an agent uses a tool, not when an AI app starts a session. BaseWorks connects the AI apps (its AI APPS page)
    (only entries it wrote itself); Settings > AI AGENTS shows which it connected, opens it to change that, and has the
    setup to copy into any other MCP client. Tools run in the page (src/mcp.js). ---------- */
 const AG = require('./mcp-agent.js'), AGENT_FILE = path.join(app.getPath('userData'), 'agent.json');
-const LAUNCH = app.isPackaged ? [process.execPath] : [process.execPath, app.getAppPath()]; // how the bridge starts CutWorks (no hidden mode: it opens as usual)
+const LAUNCH = app.isPackaged ? [process.execPath] : [process.execPath, app.getAppPath()]; // how the bridge starts ClipWorks (no hidden mode: it opens as usual)
 const agentEntry = () => CONNECTOR ? AG.connectorEntry({ connector: CONNECTOR, agentFile: AGENT_FILE, defaultTools: path.join(app.getAppPath(), AG.DEFAULT_TOOLS_FILE), exe: process.execPath })
   : AG.serverEntry({ exe: process.execPath, shim: path.join(app.getAppPath(), 'mcp-stdio.js'), agentFile: AGENT_FILE, launch: LAUNCH });
 let agent = { note: 'The agent server is starting.' }; // { server, endpoint } once it listens, else { note } saying why not
 const mcpWait = new Map();
 ipcMain.on('mcp:reply', (_e, id, result) => { const r = mcpWait.get(id); if (r) { mcpWait.delete(id); r(result); } });
 const mcpCall = (method, params) => new Promise(resolve => {
-  if (!win || win.isDestroyed()) return resolve({ error: 'CutWorks has no window open' });
+  if (!win || win.isDestroyed()) return resolve({ error: 'ClipWorks has no window open' });
   const id = crypto.randomBytes(6).toString('hex'); mcpWait.set(id, resolve); win.webContents.send('mcp:call', id, method, params);
   setTimeout(() => { if (mcpWait.has(id)) { mcpWait.delete(id); resolve({ error: 'The app did not answer in time' }); } }, 30 * 60 * 1000);
 });
@@ -580,7 +580,7 @@ const mcpCall = (method, params) => new Promise(resolve => {
 const startAgents = () => AG.startServer({ agentFile: AGENT_FILE, port: Number(process.env.BF_MCP_PORT) || 47811, version: app.getVersion(), launch: LAUNCH, call: mcpCall })
   .then(r => { agent = r; if (r.note) console.warn(r.note); }, e => { agent = { note: `The agent server could not start: ${e.message}` }; console.warn(agent.note); });
 // Settings > AI AGENTS: where BaseWorks is and the AI apps it connected (install.json, read fresh: BaseWorks rewrites it
-// while CutWorks runs), whether BaseWorks installed this copy, and snippets for any other MCP client.
+// while ClipWorks runs), whether BaseWorks installed this copy, and snippets for any other MCP client.
 h('agent:status', () => ({ ...AG.suiteStatus(INSTALL_FILE), snippets: AG.snippets(agentEntry(), agent.endpoint), note: agent.endpoint ? '' : agent.note }));
 // CONNECT IN BASEWORKS: BaseWorks on its AI APPS page, started on its own (the path is install.json's, never the page's; no shell).
 h('agent:openSuite', () => new Promise(res => {
@@ -593,12 +593,12 @@ h('agent:openSuite', () => new Promise(res => {
    together (the app's own single-instance guard brings a running window forward), else BaseWorks (the suitePath in install.json)
    asked to open it, else a message that the page shows as a toast (a copy run from the source, as in tests, has neither).
    works:apps says, per app, whether that would work, so the page can dim the buttons that can't open. No shell, no console. */
-const WORKS_APPS = { baseworks: 'BaseWorks', cutworks: 'CutWorks', roadworks: 'RoadWorks', voxworks: 'VoxWorks', capworks: 'CapWorks', leafworks: 'LeafWorks' };
+const WORKS_APPS = { baseworks: 'BaseWorks', clipworks: 'ClipWorks', roadworks: 'RoadWorks', voxworks: 'VoxWorks', capworks: 'CapWorks', leafworks: 'LeafWorks' };
 const siblingExe = id => { const n = WORKS_APPS[id]; if (!n) return null; const p = path.join(path.dirname(path.dirname(process.execPath)), n, n + '.exe'); try { return fs.existsSync(p) ? p : null; } catch (e) { return null; } };
 const suiteExe = () => AG.suiteStatus(INSTALL_FILE).suitePath;
-h('works:apps', () => Object.fromEntries(Object.keys(WORKS_APPS).map(id => [id, id === 'cutworks' || !!(app.isPackaged && siblingExe(id)) || !!suiteExe()])));
+h('works:apps', () => Object.fromEntries(Object.keys(WORKS_APPS).map(id => [id, id === 'clipworks' || !!(app.isPackaged && siblingExe(id)) || !!suiteExe()])));
 h('works:open-app', id => new Promise(res => {
-  if (!WORKS_APPS[id] || id === 'cutworks') return res({ ok: true });
+  if (!WORKS_APPS[id] || id === 'clipworks') return res({ ok: true });
   const exe = app.isPackaged ? siblingExe(id) : null, suite = exe ? null : suiteExe();
   const target = exe || suite, args = exe || id === 'baseworks' ? [] : ['--open', id];
   if (!target || QA_HIDDEN) return res({ ok: false, message: 'Install BaseWorks to switch apps' }); // a QA copy never starts another program
@@ -606,11 +606,11 @@ h('works:open-app', id => new Promise(res => {
   catch (e) { res({ ok: false, message: 'Could not open ' + WORKS_APPS[id] + ': ' + e.message }); }
 }));
 /* ---------- one copy per settings folder ----------
-   A second start quits at once; the first copy comes forward and, when the second was given a project file (.cutworks or the older
+   A second start quits at once; the first copy comes forward and, when the second was given a project file (.clipworks, or the older .cutworks and
    .bfproj), opens it as it would at start. Electron's lock is per user-data folder, so a QA copy with its own --user-data-dir is
    its own copy. The lock is taken once the copy is past first-run setup (the installer window hands over to the installed copy,
    which must not find the installer holding the lock). */
-const projectArg = (argv, cwd) => { for (const a of argv.slice(1)) { if (!/\.(cutworks|bfproj)$/i.test(a)) continue; const p = path.resolve(cwd || process.cwd(), a.replace(/^"|"$/g, '')); try { if (fs.statSync(p).isFile()) return p; } catch (e) {} } return null; };
+const projectArg = (argv, cwd) => { for (const a of argv.slice(1)) { if (!/\.(clipworks|cutworks|bfproj)$/i.test(a)) continue; const p = path.resolve(cwd || process.cwd(), a.replace(/^"|"$/g, '')); try { if (fs.statSync(p).isFile()) return p; } catch (e) {} } return null; };
 let startFile = projectArg(process.argv);
 h('app:startFile', () => { const f = startFile; startFile = null; return f; });
 app.on('second-instance', (_e, argv, cwd) => {
@@ -624,23 +624,23 @@ app.on('second-instance', (_e, argv, cwd) => {
    installed copy starts. Scripted: --install-to=<folder> [--no-shortcuts] installs without the window. A copy BaseWorks
    installed has the launcher's install.json, so it opens as the editor.
    Returns true when this copy should not go on to open the editor. */
-const EXE_DIR = path.dirname(process.execPath), APP_ID = 'io.github.therealcongo.cutworks';
+const EXE_DIR = path.dirname(process.execPath), APP_ID = 'io.github.therealcongo.clipworks';
 const inside = (a, b) => { const r = path.relative(path.resolve(b), path.resolve(a)); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
-const installTarget = d => /^cutworks$/i.test(path.basename(String(d || '').replace(/[\\/]+$/, ''))) ? String(d).replace(/[\\/]+$/, '') : path.join(String(d || ''), 'CutWorks');
+const installTarget = d => /^clipworks$/i.test(path.basename(String(d || '').replace(/[\\/]+$/, ''))) ? String(d).replace(/[\\/]+$/, '') : path.join(String(d || ''), 'ClipWorks');
 async function installTo(dir, opt, progress = () => {}) {
   if (!dir || !path.isAbsolute(dir)) throw new Error('Choose a full folder path, such as C:\\Users\\you\\AppData\\Local\\Programs.');
   const target = installTarget(dir);
   if (inside(target, EXE_DIR) || inside(EXE_DIR, target)) throw new Error('Choose a folder outside the one this copy is running from.');
   try { fs.mkdirSync(target, { recursive: true }); const p = path.join(target, `.bf_${process.pid}`); fs.writeFileSync(p, ''); fs.rmSync(p); }
-  catch (e) { throw new Error('CutWorks cannot write there. Choose a folder of your own (such as the suggested one), or run it as administrator to install for everyone.'); }
+  catch (e) { throw new Error('ClipWorks cannot write there. Choose a folder of your own (such as the suggested one), or run it as administrator to install for everyone.'); }
   const files = []; const walk = (s, d) => { for (const e of fs.readdirSync(s, { withFileTypes: true })) { if (e.name === 'install.json') continue; const a2 = path.join(s, e.name), b2 = path.join(d, e.name); if (e.isDirectory()) walk(a2, b2); else files.push([a2, b2, fs.statSync(a2).size]); } };
   walk(EXE_DIR, target); const total = files.reduce((x, f) => x + f[2], 0); let done = 0, last = 0;
   for (const [s, d, n] of files) { await fs.promises.mkdir(path.dirname(d), { recursive: true }); await fs.promises.copyFile(s, d); done += n; if (Date.now() - last > 100) { last = Date.now(); progress(done, total, `Copying... ${Math.round(done / total * 100)}%`); } }
   progress(total, total, 'Making shortcuts...');
   const exe = path.join(target, path.basename(process.execPath)), links = process.env.WORKS_LINKS_DIR; // (tests send shortcuts elsewhere)
-  const link = p => shell.writeShortcutLink(p, 'create', { target: exe, cwd: target, description: 'CutWorks video editor', icon: exe, iconIndex: 0, appUserModelId: APP_ID });
-  if (opt.desktop) link(path.join(links || app.getPath('desktop'), 'CutWorks.lnk'));
-  if (opt.startMenu) link(path.join(links || path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), links ? 'CutWorks (Start).lnk' : 'CutWorks.lnk'));
+  const link = p => shell.writeShortcutLink(p, 'create', { target: exe, cwd: target, description: 'ClipWorks video editor', icon: exe, iconIndex: 0, appUserModelId: APP_ID });
+  if (opt.desktop) link(path.join(links || app.getPath('desktop'), 'ClipWorks.lnk'));
+  if (opt.startMenu) link(path.join(links || path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), links ? 'ClipWorks (Start).lnk' : 'ClipWorks.lnk'));
   fs.writeFileSync(path.join(target, 'install.json'), JSON.stringify({ installed: new Date().toISOString(), version: app.getVersion(), desktop: !!opt.desktop, startMenu: !!opt.startMenu }, null, 2));
   return exe;
 }
@@ -655,12 +655,12 @@ async function firstRun() {
     catch (e) { console.error('Install failed:', e.message); app.exit(1); }
     return true;
   }
-  const iw = new BrowserWindow({ width: 640, height: 520, resizable: false, maximizable: false, minimizable: true, frame: false, backgroundColor: '#0b0d10', title: 'Install CutWorks', show: false, icon: ICON,
+  const iw = new BrowserWindow({ width: 640, height: 520, resizable: false, maximizable: false, minimizable: true, frame: false, backgroundColor: '#0b0d10', title: 'Install ClipWorks', show: false, icon: ICON,
     webPreferences: { preload: path.join(__dirname, 'installer-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   lockNavigation(iw);
   iw.once('ready-to-show', () => iw.show());
   ipcMain.handle('installer:defaults', () => ({ dir: path.join(process.env.LOCALAPPDATA || app.getPath('home'), 'Programs'), version: app.getVersion() }));
-  ipcMain.handle('installer:browse', async (_e, from) => { const r = await dialog.showOpenDialog(iw, { title: 'Install CutWorks in', buttonLabel: 'Choose folder', defaultPath: from || undefined, properties: ['openDirectory', 'createDirectory', 'promptToCreate'] }); return r.canceled ? null : r.filePaths[0]; });
+  ipcMain.handle('installer:browse', async (_e, from) => { const r = await dialog.showOpenDialog(iw, { title: 'Install ClipWorks in', buttonLabel: 'Choose folder', defaultPath: from || undefined, properties: ['openDirectory', 'createDirectory', 'promptToCreate'] }); return r.canceled ? null : r.filePaths[0]; });
   ipcMain.handle('installer:models', (_e, gpu) => modelList(gpu));
   ipcMain.handle('installer:install', async (_e, opt) => {
     const progress = (d, t, s) => { if (!iw.isDestroyed()) iw.webContents.send('installer:progress', d, t, s); };

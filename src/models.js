@@ -1,4 +1,4 @@
-// The open-source models CutWorks can use, and what each tool needs from the computer. Shared by the app (window.BF) and by the
+// The open-source models ClipWorks can use, and what each tool needs from the computer. Shared by the app (window.BF) and by the
 // main process for the installer's model list (require). Each model downloads once into the app's models folder: at install time if
 // the user ticks it, or later when its tool first needs it.
 'use strict';

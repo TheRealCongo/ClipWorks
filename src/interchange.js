@@ -93,7 +93,7 @@ const IX = window.Interchange = {
       else { const m = App.media(it.c.mediaId), sp = App.clipSpeed(it.c).sp;
         spine.push(`          <asset-clip ref="${assetOf(m)}" offset="${t(T0 + it.start)}" name="${x(App.clipName(it.c))}" start="${t(it.c.in || 0)}" duration="${t(it.dur)}"${srcEn(it.c, m)} tcFormat="NDF">${sp !== 1 ? `\n            <timeMap><timept time="${t(it.c.in || 0)}" value="${t(it.c.in || 0)}" interp="linear"/><timept time="${t((it.c.in || 0) + it.dur)}" value="${t((it.c.in || 0) + it.dur * sp)}" interp="linear"/></timeMap>` : ''}${kidXml ? '\n' + kidXml : ''}\n          </asset-clip>`); }
     }
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.10">\n  <resources>\n${res.join('\n')}\n  </resources>\n  <library>\n    <event name="CutWorks">\n      <project name="${x(tl.name)}">\n        <sequence format="r1" duration="${t(end)}" tcStart="${t(T0)}" tcFormat="NDF" audioLayout="stereo" audioRate="48k">\n          <spine>\n${spine.join('\n')}\n          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n`;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.10">\n  <resources>\n${res.join('\n')}\n  </resources>\n  <library>\n    <event name="ClipWorks">\n      <project name="${x(tl.name)}">\n        <sequence format="r1" duration="${t(end)}" tcStart="${t(T0)}" tcFormat="NDF" audioLayout="stereo" audioRate="48k">\n          <spine>\n${spine.join('\n')}\n          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n`;
   },
   async fromFCPXML(text, name) {
     const doc = new DOMParser().parseFromString(text, 'application/xml'); if (doc.querySelector('parsererror')) throw new Error('This is not readable XML');
@@ -130,7 +130,7 @@ const IX = window.Interchange = {
         const tr = trs.find(x => x.at === c.start); if (tr && kids.length) kids.push({ OTIO_SCHEMA: 'Transition.1', name: 'Cross Dissolve', transition_type: 'SMPTE_Dissolve', in_offset: rt(Math.round(tr.dur / 2)), out_offset: rt(tr.dur - Math.round(tr.dur / 2)) });
         const m = c.type === 'media' ? App.media(c.mediaId) : null;
         kids.push(m ? { OTIO_SCHEMA: 'Clip.1', name: App.clipName(c), source_range: range(c.in || 0, c.dur), media_reference: { OTIO_SCHEMA: 'ExternalReference.1', target_url: IX.fileUrl(m.path), available_range: range(0, Math.round((m.duration || 5) * R)) },
-          effects: App.clipSpeed(c).sp !== 1 ? [{ OTIO_SCHEMA: 'LinearTimeWarp.1', name: 'speed', effect_name: 'LinearTimeWarp', time_scalar: App.clipSpeed(c).sp * (c.reverse ? -1 : 1) }] : [], metadata: { cutworks: { link: c.link || null } } }
+          effects: App.clipSpeed(c).sp !== 1 ? [{ OTIO_SCHEMA: 'LinearTimeWarp.1', name: 'speed', effect_name: 'LinearTimeWarp', time_scalar: App.clipSpeed(c).sp * (c.reverse ? -1 : 1) }] : [], metadata: { clipworks: { link: c.link || null } } }
           : { OTIO_SCHEMA: 'Gap.1', name: App.clipName(c), source_range: range(0, c.dur) });
         pos = c.start + c.dur;
       }
@@ -152,7 +152,7 @@ const IX = window.Interchange = {
         if (/^Transition\./.test(sch)) { const a = F(c.in_offset), b = F(c.out_offset); if (kind === 'video') transitions.push({ track: `V${ti + 1}`, at: pos, dur: a + b }); continue; }
         const sr = c.source_range || {}, dur = F(sr.duration);
         if (/^Clip\./.test(sch)) { const r = refOf(c), p = r && r.target_url ? IX.urlPath(r.target_url) : null, m = p && byPath.get(p); const av = r && r.available_range ? F(r.available_range.start_time) : 0;
-          const warp = (c.effects || []).find(e => /LinearTimeWarp/.test(e.OTIO_SCHEMA || '')), meta = (c.metadata && (c.metadata.cutworks || c.metadata.bifrost)) || {}, link = meta.link; /* bifrost: .otio files written before the rename */
+          const warp = (c.effects || []).find(e => /LinearTimeWarp/.test(e.OTIO_SCHEMA || '')), meta = (c.metadata && (c.metadata.clipworks || c.metadata.cutworks || c.metadata.bifrost)) || {}, link = meta.link; /* cutworks, bifrost: .otio files written before the renames */
           if (m) items.push({ kind, track: ti, start: pos, in: F(sr.start_time) - av, dur, media: m, name: c.name, speed: warp ? Math.round(Math.abs(warp.time_scalar) * 100) : 100, link }); else missing.add(c.name || p); }
         pos += dur;
       }

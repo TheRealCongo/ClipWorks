@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the CutWorks user guide PDF from TG Markdown.
+"""Build the ClipWorks user guide PDF from TG Markdown.
 
 Usage:  python3 build_guide.py SOURCE.md OUTPUT.pdf
 Requires: reportlab, pillow. Uses Liberation Sans, Sans Narrow, and Mono when installed.
@@ -480,7 +480,7 @@ def page_furniture(meta):
         canv.setStrokeColor(LINE)
         canv.setLineWidth(0.5)
         canv.line(LEFT, 40, LEFT + TEXT_W, 40)
-        draw_tracked(canv, LEFT, 27.36, "CUTWORKS  USER GUIDE", NARROW, 7.5, DIM, 0.1)
+        draw_tracked(canv, LEFT, 27.36, "CLIPWORKS  USER GUIDE", NARROW, 7.5, DIM, 0.1)
         canv.setFont(MONO, 8.5)
         canv.setFillColor(INK)
         canv.drawRightString(LEFT + TEXT_W, 27.36, str(n))

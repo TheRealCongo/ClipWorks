@@ -145,7 +145,7 @@ App.registerPage('color', {
     }
     async function chooseLut() {
       const n = node(); if (!n) return;
-      const def = await host.dataDir('LUT'); /* CutWorks' own LUT folder (app:dataDir in main.js); the last folder used wins */
+      const def = await host.dataDir('LUT'); /* ClipWorks' own LUT folder (app:dataDir in main.js); the last folder used wins */
       const [p] = await host.openDialog({ title: 'Apply LUT to node', defaultPath: st.lutDir || ((await host.exists(def)) ? def : undefined), properties: ['openFile'], filters: [{ name: '3D/1D LUT', extensions: ['cube'] }] });
       if (!p) return; st.lutDir = p.replace(/[\\/][^\\/]+$/, '');
       try { await Grade.loadLut(p); pre(); n.lut = { path: p, name: p.split(/[\\/]/).pop() }; changed(false); renderAll(); toast(`LUT ${n.lut.name} applied`); } catch (e) { toast(e.message); }
