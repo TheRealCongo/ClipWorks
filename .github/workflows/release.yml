@@ -69,7 +69,8 @@ jobs:
       - name: ffmpeg
         shell: pwsh
         # The same build as vendor/ffmpeg on the developer's PC (ffmpeg 9.0.1-full_build-www.gyan.dev, shared), from gyan.dev's
-        # GitHub releases. To move to a newer build, change both lines and check its whisper filter.
+        # GitHub releases. To move to a newer build, change both lines, check its whisper filter, and remake
+        # scripts/gpl-sources.json from the new README.txt's version list (the "Library sources" step checks they match).
         env:
           FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/9.0.1/ffmpeg-9.0.1-full_build-shared.zip
           FFMPEG_SHA256: 6fd54b3b4f49117a307877b570f5e1659090f178973298658b41f5c559b5b5ab
@@ -136,6 +137,21 @@ jobs:
         # CutWorks-Setup.exe, manifest.json and the runtime, ffmpeg and app parts, cut from the build above.
         run: node scripts/release.js --no-package
 
+      - name: Library sources
+        shell: pwsh
+        # The complete source of the ffmpeg build above (GPL): scripts/gpl-sources.json names FFmpeg's commit and each
+        # library at the version its README.txt lists, each download checked by SHA-256 or taken at its git commit.
+        # It must describe this very build: the README's source commit has to be the manifest's FFmpeg commit.
+        run: |
+          $m = Get-Content scripts/gpl-sources.json -Raw | ConvertFrom-Json
+          $ff = ($m.sources | Where-Object name -eq 'FFmpeg').commit
+          $readme = Get-Content vendor/ffmpeg/README.txt -Raw
+          if ($readme -notmatch 'Source Code: https://github.com/FFmpeg/FFmpeg/commit/([0-9a-f]+)' -or -not $ff.StartsWith($Matches[1])) {
+            throw "scripts/gpl-sources.json is for FFmpeg $ff, but this ffmpeg build's README names commit $($Matches[1]): remake the manifest."
+          }
+          python scripts/gpl_sources.py out/CutWorks-GPL-sources.zip
+          if ($LASTEXITCODE) { throw "Collecting the ffmpeg sources failed" }
+
       - name: GitHub release
         shell: pwsh
         env:
@@ -143,7 +159,7 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         # A second run for the same tag replaces the files instead of failing on the existing release.
         run: |
-          $files = @('out/CutWorks.zip', 'out/CutWorks.zip.sha256') + @(Get-ChildItem "dist/release/$env:VERSION" -File | ForEach-Object { $_.FullName })
+          $files = @('out/CutWorks.zip', 'out/CutWorks.zip.sha256', 'out/CutWorks-GPL-sources.zip') + @(Get-ChildItem "dist/release/$env:VERSION" -File | ForEach-Object { $_.FullName })
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG @files --clobber

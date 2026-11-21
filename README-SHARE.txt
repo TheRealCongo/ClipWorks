@@ -35,7 +35,13 @@ else is needed. A graphics card helps playback, effects and the AI tools.
 
 LICENCES
 CutWorks: MIT, Copyright (c) 2026 TheRealCongo (resources\app\LICENSE). Source: https://github.com/TheRealCongo/CutWorks
-ffmpeg: GPL v3 (resources\bin\FFMPEG-LICENSE.txt). Source: https://ffmpeg.org; this build: https://www.gyan.dev/ffmpeg/builds/
+ffmpeg: GPL v3 (resources\bin\FFMPEG-LICENSE.txt), gyan.dev's 9.0.1 full_build-shared, unchanged (its version list:
+  resources\bin\FFMPEG-README.txt). Its complete corresponding source, at no charge: CutWorks-GPL-sources.zip, attached
+  to every CutWorks release at https://github.com/TheRealCongo/CutWorks/releases (FFmpeg at the commit gyan.dev names and
+  each of its libraries at the version that list gives; SOURCES.txt inside lists every one). Written offer: if that file
+  is ever missing, TheRealCongo will provide the same source on request through
+  https://github.com/TheRealCongo/CutWorks/issues, for at least three years after the last release that contained this
+  ffmpeg, at no charge beyond the cost of physically performing the transfer.
 Electron/Chromium: LICENSE and LICENSES.chromium.html in this folder.
 Whisper speech model (downloaded on first use): MIT, https://huggingface.co/ggerganov/whisper.cpp
 ONNX Runtime Web (runs the AI tools' models): MIT, Microsoft, https://github.com/microsoft/onnxruntime
