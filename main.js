@@ -207,26 +207,28 @@ function startRender(id, args, durationSec) {
   return new Promise((resolve) => {
     const p = spawn(FFMPEG, ['-hide_banner', '-nostats', '-progress', 'pipe:1', ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     children.add(p); renders.set(id, p);
-    let err = '', buf = '', started = Date.now();
+    let err = '', buf = '', started = Date.now(), pct = null, last = 0;
+    // ffmpeg writes progress blocks (each ending with progress=) only once its output has started, so a job still working on its
+    // first frame (a slow graph, a long first piece) says nothing: a heartbeat then reports pct null and the seconds it has worked
+    const report = () => { const elapsed = (Date.now() - started) / 1000; last = Date.now();
+      send('render:progress', { id, pct, eta: pct > 1 ? elapsed * (100 - pct) / pct : null, secs: elapsed }); };
+    const beat = setInterval(() => { if (Date.now() - last > 900) report(); }, 1000);
     p.stdout.on('data', d => {
       buf += d; const lines = buf.split('\n'); buf = lines.pop();
       for (const l of lines) {
         const m = /^out_time_(?:us|ms)=(\d+)/.exec(l);
-        if (m && durationSec > 0) {
-          const sec = Number(m[1]) / 1e6, pct = Math.max(0, Math.min(100, sec / durationSec * 100));
-          const elapsed = (Date.now() - started) / 1000;
-          send('render:progress', { id, pct, eta: pct > 1 ? elapsed * (100 - pct) / pct : null });
-        }
+        if (m && durationSec > 0) pct = Math.max(0, Math.min(100, Number(m[1]) / 1e6 / durationSec * 100));
+        if (l.startsWith('progress=')) report();
       }
     });
     p.stderr.on('data', d => { err += d; if (err.length > 30000) err = err.slice(-15000); });
     p.on('close', code => {
-      children.delete(p); renders.delete(id);
+      clearInterval(beat); children.delete(p); renders.delete(id);
       const ok = code === 0;
       send('render:progress', { id, pct: ok ? 100 : null, done: true, ok, error: ok ? null : (p.killed ? 'Cancelled' : err.split('\n').filter(Boolean).slice(-6).join('\n')) });
       resolve(ok);
     });
-    p.on('error', e => { send('render:progress', { id, done: true, ok: false, error: e.message }); resolve(false); });
+    p.on('error', e => { clearInterval(beat); send('render:progress', { id, done: true, ok: false, error: e.message }); resolve(false); });
   });
 }
 

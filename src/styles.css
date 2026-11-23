@@ -332,6 +332,9 @@ label.row, .prop { display: grid; grid-template-columns: 96px minmax(0, 1fr) 64p
 .job .jp { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .job .bar { height: 5px; background: var(--rule); position: relative; border-radius: 3px; overflow: hidden; }
 .job .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--app); }
+/* working on a first frame (or preparing): the bar keeps its place and a band moves along it, so a slow start never looks stopped */
+.job .bar.busy::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, transparent, var(--app), transparent); opacity: 0.6; animation: jobbusy 1.4s linear infinite; }
+@keyframes jobbusy { from { left: -30%; } to { left: 100%; } }
 .job .err { color: var(--off); font-size: 11px; white-space: pre-wrap; user-select: text; }
 .job .acts { display: flex; gap: 4px; justify-content: flex-end; }
 .tabs-seg { display: flex; border-bottom: 1px solid var(--rule-soft); }

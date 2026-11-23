@@ -17,6 +17,9 @@ const CODECS = {
 };
 // image sequences: picture format with and without alpha
 const SEQ_PIX = { png: ['rgb24', 'rgba'], tiff: ['rgb48le', 'rgba64le'], dpx: ['gbrp10le', 'gbrp10le'], exr: ['gbrpf32le', 'gbrapf32le'] };
+/* Seconds as hours, minutes and seconds for the render queue ("1 h 4 min 12 s", "4 min 12 s", "12 s"). */
+const hms = sec => { sec = Math.max(0, Math.ceil(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? `${h} h ${m} min ${s} s` : m ? `${m} min ${s} s` : `${s} s`; };
 const AUDIO_CODECS = { aac: 'AAC', pcm: 'Linear PCM', opus: 'Opus', mp3: 'MP3' };
 const PRESETS = [
   ['custom', 'Custom', {}],
@@ -187,7 +190,7 @@ const Exporter = window.Exporter = {
     };
     // blur palette: blur, or blur combined back (sharpen, mist), with the viewer's formulas
     const spatialE = (g, kind, s, amount) => { const o = lab(); if (kind === 'blur') { lines.push(`[${g}]${FX.blurF(s)}[${o}]`); return o; } const a = lab(), b = lab(), bl = lab();
-      lines.push(`[${g}]split=2[${a}][${b}]`, `[${b}]${FX.blurF(s)}[${bl}]`, `[${a}][${bl}]blend=all_expr='${kind === 'sharpen' ? `clip(A+${D(amount)}*(A-B),0,255)` : `clip(A+${D(amount)}*((255-(255-A)*(255-B)/255)-A),0,255)`}'[${o}]`); return o; };
+      lines.push(`[${g}]split=2[${a}][${b}]`, `[${b}]${FX.blurF(s)}[${bl}]`, ...FX.combine(kind === 'sharpen' ? 'sharpen' : 'mist', a, bl, amount, o)); return o; };
     // noise reduction on the node's input: 8-bit Y'CbCr, atadenoise (temporal), nlmeans per plane (spatial), back to RGB, blend
     const SWS = 'flags=bilinear+full_chroma_int+full_chroma_inp+accurate_rnd';
     const nrE = (inL2, nr) => {
@@ -198,7 +201,7 @@ const Exporter = window.Exporter = {
         lines.push(`[${cur}]extractplanes=y+u+v[${Yp}][${Up}][${Vp}]`, `[${Yp}]${nl(P.sY)}[${Y2}]`, `[${Up}]${nl(P.sC)}[${U2}]`, `[${Vp}]${nl(P.sC)}[${V2}]`,
           `[${Y2}][${U2}][${V2}]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=yuv444p[${mg}]`); cur = mg; }
       const o = lab(); lines.push(`[${cur}]scale=in_color_matrix=bt709:in_range=full:${SWS},format=gbrp[${o}]`);
-      if (!P.blend) return o; const b = lab(); lines.push(`[${o}][${use(inL2)}]blend=all_expr='A*${D(1 - P.blend)}+B*${D(P.blend)}'[${b}]`); return b;
+      if (!P.blend) return o; const b = lab(); lines.push(`[${o}][${use(inL2)}]blend=all_mode=normal:all_opacity=${D(1 - P.blend)}[${b}]`); return b;
     };
     const mbE = (inL2, mb) => { const o = lab(); lines.push(`[${use(inL2)}]${Grade.mbFilter(mb, fps, (e0 - s0) / fps)}[${o}]`); return o; }; // motion blur on the node's input
     const keyed = async (pt, inL0, baseL) => { const inL1 = Grade.nodeHasNR(pt.node) && pt.node.nr ? nrE(inL0, pt.node.nr) : inL0, inL2 = Grade.nodeHasMB(pt.node) ? mbE(inL1, pt.node.mblur) : inL1; let g = await lut(pt.lut, inL2, pt); const sp = Grade.nodeHasSpatial(pt.node) && pt.node.blur;
@@ -300,7 +303,7 @@ const Exporter = window.Exporter = {
           if (Grade.hasMasks(cs.grade)) g = await Exporter.gradeGraph({ graph, addInput, tmp, fps, seg: dur, it: { clip: { type: 'timeline', start: c.start } }, s0: rs, e0: re, gW: W, gH: H, tag: `aj${vi}`, csAt: anim ? at : null }, cs, `ajb${vi}`);
           else if (anim) { await Grade.ensureLuts(cs.grade); g = await Exporter.haldSeq(graph, addInput, tmp, fps, `[ajb${vi}]null`, rs, re, f => { const sp = at(f); return [Grade.key(sp), () => Grade.bake(sp)]; }, `ajh${vi}`); }
           else { await Grade.ensureLuts(cs.grade); const cube = `${tmp}\\aj_${c.id}.cube`; await host.writeText(cube, Grade.toCube(cs, undefined, Grade.RB)); graph.push(`[ajb${vi}]lut3d=file='${App.ffPath(cube)}'[ajg${vi}]`); g = `ajg${vi}`; }
-          if (fxl.length) g = FX.graph(graph, g, fxl, W, H, `ajx${vi}`, (rs - c.start) / fps);
+          if (fxl.length) g = FX.graph(graph, g, fxl, W, H, `ajx${vi}`, (rs - c.start) / fps, { fps, frames: re - rs });
           const fx = ['format=rgba']; if (v.opacity < 100) fx.push(`colorchannelmixer=aa=${(v.opacity / 100).toFixed(4)}`);
           if (it.fadeIn > 0) fx.push(`fade=t=in:st=${D((it.s - rs) / fps)}:d=${D(it.fadeIn / fps)}:alpha=1`); if (it.fadeOut > 0) fx.push(`fade=t=out:st=${D((it.e - it.fadeOut - rs) / fps)}:d=${D(it.fadeOut / fps)}:alpha=1`);
           graph.push(`[${g}]${fx.join(',')}[ajf${vi}]`, `[aja${vi}][ajf${vi}]overlay=format=rgb:${during}[b${vi}]`);
@@ -351,17 +354,18 @@ const Exporter = window.Exporter = {
         if (anim && !keyedGrade) { await Grade.ensureLuts(cs.grade); label = `[${await Exporter.haldSeq(graph, addInput, tmp, fps, `${label}${[...ch, 'format=gbrp'].join(',')}`, s0, e0, f => { const sp = csAt(f); return [Grade.key(sp), () => Grade.bake(sp)]; }, `hk${vi}`)}]`; ch.length = 0; graded = true; } // keyframed grade: a table per frame
         if (fxl.length) { // the clip's effects run on the graded picture at source size, before sizing (as in the viewer)
           if (!graded && !Grade.specNeutral(cs)) { await Grade.ensureLuts(cs.grade); const cube = `${tmp}\\g_${c.id}.cube`; await host.writeText(cube, Grade.toCube(cs, undefined, Grade.RB)); ch.push(`lut3d=file='${App.ffPath(cube)}'`); }
-          graded = true; graph.push(`${label}${[...ch, 'format=gbrp'].join(',')}[fxi${vi}]`); ch.length = 0; label = `[${FX.graph(graph, `fxi${vi}`, fxl, full ? W : srcW, full ? H : srcH, `fx${vi}`, (s0 - c.start) / fps)}]`;
+          graded = true; graph.push(`${label}${[...ch, 'format=gbrp'].join(',')}[fxi${vi}]`); ch.length = 0; label = `[${FX.graph(graph, `fxi${vi}`, fxl, full ? W : srcW, full ? H : srcH, `fx${vi}`, (s0 - c.start) / fps, { fps, frames: e0 - s0 })}]`;
         }
         if (c.type === 'media') ch.push(...Stab.filters(c, it, s0, e0, srcW, srcH)); // stabilization, on the graded picture at source size (as the viewer samples it)
         const bw = full ? W : srcW * Math.min(W / srcW, H / srcH), bh = full ? H : srcH * Math.min(W / srcW, H / srcH);
         const zKeyed = App.isKeyed(c, 'zoom');
         // video becomes RGB before sizing: chroma then interpolates bilinearly (the graph's default, as the viewer decodes), not with the resize's bicubic, which rings at colour edges
         { const sm = c.type === 'media' ? App.media(c.mediaId) : null; if (sm && sm.kind === 'video' && !graded) ch.push('format=gbrap'); }
+        let cw = W, chh = H; // the picture's frame size from here on (crop feather masks are made at it)
         if (zKeyed) { const z = keyExpr('zoom', 't', s0); let zmax = Math.max(...c.vkeys.zoom.map(k => k[1])); for (let f = 0; f < c.dur; f++) zmax = Math.max(zmax, App.keyValue(c.vkeys.zoom, f)); // a bezier can overshoot its keys
           // the size changes every frame, so pad to one canvas at once: later filters (hflip, lut3d, geq) keep the size of their first frame
-          ch.push(`scale=w='max(2,trunc(${D(bw)}*(${z})/2)*2)':h='max(2,trunc(${D(bh)}*(${z})/2)*2)':eval=frame:flags=bicubic+full_chroma_int+full_chroma_inp+accurate_rnd`, 'format=rgba', `pad=${Math.ceil(bw * zmax / 2) * 2 + 2}:${Math.ceil(bh * zmax / 2) * 2 + 2}:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame`); }
-        else if (!full || v.zoom !== 1) ch.push(`scale=${Math.max(2, Math.round(bw * v.zoom / 2) * 2)}:${Math.max(2, Math.round(bh * v.zoom / 2) * 2)}:flags=bicubic+full_chroma_int+full_chroma_inp+accurate_rnd`);
+          ch.push(`scale=w='max(2,trunc(${D(bw)}*(${z})/2)*2)':h='max(2,trunc(${D(bh)}*(${z})/2)*2)':eval=frame:flags=bicubic+full_chroma_int+full_chroma_inp+accurate_rnd`, 'format=rgba', `pad=${Math.ceil(bw * zmax / 2) * 2 + 2}:${Math.ceil(bh * zmax / 2) * 2 + 2}:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame`); cw = Math.ceil(bw * zmax / 2) * 2 + 2; chh = Math.ceil(bh * zmax / 2) * 2 + 2; }
+        else if (!full || v.zoom !== 1) { cw = Math.max(2, Math.round(bw * v.zoom / 2) * 2); chh = Math.max(2, Math.round(bh * v.zoom / 2) * 2); ch.push(`scale=${cw}:${chh}:flags=bicubic+full_chroma_int+full_chroma_inp+accurate_rnd`); }
         if (v.flipH) ch.push('hflip');
         if (!graded && !Grade.specNeutral(cs)) { // input transform + grade + output transform, as one LUT
           await Grade.ensureLuts(cs.grade); const cube = `${tmp}\\g_${c.id}.cube`; await host.writeText(cube, Grade.toCube(cs, undefined, Grade.RB)); ch.push(`lut3d=file='${App.ffPath(cube)}'`); }
@@ -373,11 +377,21 @@ const Exporter = window.Exporter = {
           // with keyed zoom the picture sits centred in the padded canvas: its size this frame goes in ld(1), ld(2) (the scale's own formula)
           const zk = zKeyed ? keyExpr('zoom', 'T', s0) : '', a0 = zKeyed ? `(st(1,max(2,trunc(${D(bw)}*(${zk})/2)*2))*0+st(2,max(2,trunc(${D(bh)}*(${zk})/2)*2))*0+alpha(X,Y))` : 'alpha(X,Y)';
           const xr = zKeyed ? '((X-W/2)/ld(1)+0.5)' : 'X/W', yr = zKeyed ? '((Y-H/2)/ld(2)+0.5)' : 'Y/H';
-          ch.push(`geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${a0}*${e(`${xr}-${l}`)}*${e(`1-${r}-${xr}`)}*${e(`${yr}-${side(2)}`)}*${e(`1-${side(3)}-${yr}`)}'`);
+          // the alpha's factor is a function of x times one of y: a row and a column (geq on one line of pixels per frame, or once when
+          // nothing is keyed), stretched to the frame and multiplied, then multiplied into the alpha (per-pixel geq rendered at about 1 fps)
+          const one = !cropKeyed && !zKeyed, z12 = zKeyed ? `st(1,max(2,trunc(${D(bw)}*(${zk})/2)*2));st(2,max(2,trunc(${D(bh)}*(${zk})/2)*2));` : '';
+          const strip = (sw, sh, ex) => `color=black:s=${sw}x${sh}:r=${one ? 1 : fps}:d=${one ? 1 : D(seg)},format=gray,geq=lum='${z12}clip(255*${ex}+0.5,0,255)',scale=${cw}:${chh}:flags=neighbor`;
+          graph.push(`${label}${ch.join(',')}[cq${vi}]`); ch.length = 0;
+          graph.push(`${strip(cw, 1, `${e(`${xr}-${l}`)}*${e(`1-${r}-${xr}`)}`)}[cqr${vi}]`, `${strip(1, chh, `${e(`${yr}-${side(2)}`)}*${e(`1-${side(3)}-${yr}`)}`)}[cqc${vi}]`,
+            `[cqr${vi}][cqc${vi}]blend=all_mode=multiply[cqm${vi}]`, `[cq${vi}]split=2[cqp${vi}][cqs${vi}]`, `[cqs${vi}]alphaextract[cqa${vi}]`,
+            `[cqa${vi}][cqm${vi}]blend=all_mode=multiply${one ? ':repeatlast=1' : ''}[cqk${vi}]`, `[cqp${vi}][cqk${vi}]alphamerge[cqo${vi}]`); label = `[cqo${vi}]`;
         }
         if (App.isKeyed(c, 'rotation')) ch.push(`rotate=a='-(${keyExpr('rotation', 't', s0)})*PI/180':c=black@0:ow='hypot(iw,ih)':oh='hypot(iw,ih)'`);
         else if (v.rotation) { const a = (-v.rotation * Math.PI / 180).toFixed(6); ch.push(`rotate=${a}:c=black@0:ow=rotw(${a}):oh=roth(${a})`); }
-        if (App.isKeyed(c, 'opacity')) ch.push(`geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*clip((${keyExpr('opacity', 'T', s0)})/100,0,1)'`);
+        if (App.isKeyed(c, 'opacity')) { // the alpha gain set per frame from the keys (sendcmd), where it changes
+          const id = `colorchannelmixer@op${vi}`, cmds = []; let last = null;
+          for (let i = 0; i < e0 - s0; i++) { const a = clamp(App.keyValue(c.vkeys.opacity, s0 + i - c.start) / 100, 0, 1).toFixed(6); if (a !== last) cmds.push(`${i ? D((i - 0.5) / fps) : '0'} ${id} aa ${a}`); last = a; }
+          ch.push(`sendcmd=c='${cmds.join(';')}'`, `${id}=aa=1`); }
         else if (v.opacity < 100) ch.push(`colorchannelmixer=aa=${(v.opacity / 100).toFixed(4)}`);
         // fades: to transparent, or through a color for dips
         const fadeOpt = it.fadeColor ? `:color=0x${it.fadeColor.slice(1)}` : ':alpha=1';
@@ -397,7 +411,8 @@ const Exporter = window.Exporter = {
         const mfx = ti && App.MASK_FX[ti.type], blendE = v.comp && v.comp !== 'normal' && Exporter.BLEND[v.comp];
         if (blendE) { // the clip on a clear full frame, blended with what is under it, kept where the clip is; blend and merge run only
           // on the clip's own frames (outside them the merge passes the picture under it through, so they would do work for nothing)
-          const nat = Exporter.BLEND_NATIVE[v.comp], bl = v.comp === 'subtract' ? `[cpb${vi}][clc${vi}]blend=all_mode=subtract` : `[clc${vi}][cpb${vi}]blend=${nat ? `all_mode=${nat}` : `all_expr='${blendE}'`}`;
+          const nat = Exporter.BLEND_NATIVE[v.comp], bl = v.comp === 'subtract' ? `[cpb${vi}][clc${vi}]blend=all_mode=subtract` // a formula with no native mode (soft light) as a table of both values (lut2)
+            : nat ? `[clc${vi}][cpb${vi}]blend=all_mode=${nat}` : `[clc${vi}][cpb${vi}]lut2=${[0, 1, 2].map(i => `c${i}='${blendE.replace(/\bA\b/g, 'x').replace(/\bB\b/g, 'y')}'`).join(':')}`;
           graph.push(`color=c=black@0:s=${W}x${H}:r=${fps}:d=${D(dur)},format=rgba[cz${vi}]`, `[cz${vi}][v${vi}]${ovr}[cl${vi}]`, `[cl${vi}]split=2[cla${vi}][clb${vi}]`, `[cla${vi}]alphaextract,format=gbrp[cam${vi}]`, `[clb${vi}]format=gbrp[clc${vi}]`,
             `[${prev}]format=gbrp,split=2[cpa${vi}][cpb${vi}]`, `${bl}:${during}[cbl${vi}]`, `[cpa${vi}][cbl${vi}][cam${vi}]maskedmerge=${during}[b${vi}]`);
         } else if (mfx) { // mask transition: the clip shows through a shape that grows over the transition, in frame space
@@ -572,7 +587,7 @@ Exporter.hdr10 = async (s, tl, tmp, onPct, jobRef) => {
 App.renderTimeline = async (s, tl, out, onPct, jobRef) => {
   const tmp = await host.tempDir('render'), id = uid('qx_'); if (jobRef) jobRef.id = id;
   if (Exporter.wantsHdr10(s)) { try { s = { ...s, hdr10: await Exporter.hdr10(s, tl, tmp, onPct && (p => onPct(p * 0.25)), jobRef) }; } catch (e) { await host.removeDir(tmp); throw e; } if (jobRef) jobRef.id = id; const op = onPct; onPct = op && (p => op(25 + p * 0.75)); }
-  const run = (args, duration, pct) => new Promise((res, rej) => { if (jobRef && jobRef.cancel) return rej(new Error('Cancelled')); const h = d => { if (d.id !== id) return; if (d.done) { App.off('render-progress', h); d.ok ? res() : rej(new Error(d.error || 'Render failed')); } else if (onPct) onPct(pct(d.pct)); }; App.on('render-progress', h); host.renderStart(id, args, duration); });
+  const run = (args, duration, pct) => new Promise((res, rej) => { if (jobRef && jobRef.cancel) return rej(new Error('Cancelled')); const h = d => { if (d.id !== id) return; if (d.done) { App.off('render-progress', h); d.ok ? res() : rej(new Error(d.error || 'Render failed')); } else if (onPct && d.pct != null) onPct(pct(d.pct)); }; App.on('render-progress', h); host.renderStart(id, args, duration); });
   try { const nested = await Exporter.nested(s, tl, tmp, (args, duration) => run(args, duration, () => 0)); await Exporter.renderStereo({ ...s, nested }, tl, out, tmp, (args, duration, label, pct) => run(args, duration, pct)); }
   finally { await host.removeDir(tmp); }
   return out;
@@ -685,8 +700,8 @@ App.registerPage('deliver', {
         const state = j.status === 'done' ? 'Complete' : j.status === 'failed' ? 'Failed' : j.status === 'cancelled' ? 'Cancelled' : j.status === 'rendering' ? `${j.part ? j.part + '  ' : ''}${Math.floor(j.pct || 0)}%` : j.status === 'preparing' ? 'Preparing' : 'Queued';
         return el('div', { class: 'job ' + (j.status === 'done' ? 'done' : j.status === 'failed' ? 'failed' : ['rendering', 'preparing'].includes(j.status) ? 'running' : '') },
           el('div', { class: 'jt' }, el('span', null, `Job ${i + 1}  `, el('span', { style: 'color:var(--muted);font-weight:400' }, j.timelineName)), el('span', { class: 'mono', style: { color: j.status === 'done' ? 'var(--on)' : j.status === 'failed' ? 'var(--off)' : 'var(--accent)' } }, state)),
-          el('div', { class: 'jp', title: j.out }, j.out), el('div', { class: 'jp' }, Exporter.summary(j.settings) + (j.eta != null && j.status === 'rendering' ? `   ${Math.ceil(j.eta)} s left` : '') + (j.finished && j.started ? `   took ${Math.round((j.finished - j.started) / 1000)} s` : '')),
-          ['rendering', 'preparing'].includes(j.status) ? el('div', { class: 'bar' }, el('i', { style: { width: (j.pct || 0) + '%' } })) : null,
+          el('div', { class: 'jp', title: j.out }, j.out), el('div', { class: 'jp' }, Exporter.summary(j.settings) + (j.status === 'rendering' && j.waiting != null ? `   no frames yet, ${hms(j.waiting)}` : '') + (j.eta != null && j.status === 'rendering' ? `   ${hms(j.eta)} left` : '') + (j.finished && j.started ? `   took ${hms((j.finished - j.started) / 1000)}` : '')),
+          ['rendering', 'preparing'].includes(j.status) ? el('div', { class: 'bar' + (j.waiting != null || j.status === 'preparing' ? ' busy' : '') }, el('i', { style: { width: (j.pct || 0) + '%' } })) : null,
           j.error ? el('div', { class: 'err' }, j.error) : null,
           el('div', { class: 'acts' },
             j.status === 'done' ? el('button', { class: 'btn sm', onclick: () => host.reveal(j.lastOut || j.out) }, icon('reveal'), 'Reveal') : null,
@@ -708,8 +723,11 @@ App.registerPage('deliver', {
         // one ffmpeg run; pct maps its progress onto the job bar
         const run = async (args, duration, part, pct) => {
           if (j.cancel) throw new Error('Cancelled');
-          j.status = 'rendering'; j.part = part; renderQueue();
-          const done = new Promise(res => { const h = d => { if (d.id !== j.id) return; if (d.done) { App.off('render-progress', h); res(d); } else { j.pct = pct ? pct(d.pct) : 0; const secs = (Date.now() - j.started) / 1000; j.eta = j.pct > 1 ? secs * (100 - j.pct) / j.pct : null; liveUpdate(j); } }; App.on('render-progress', h); });
+          j.status = 'rendering'; j.part = part; j.waiting = 0; renderQueue();
+          const done = new Promise(res => { const h = d => { if (d.id !== j.id) return; if (d.done) { App.off('render-progress', h); res(d); } else {
+            // no frame written yet (d.pct null): the bar keeps its place and the job shows how long this run has worked on its first frame
+            j.waiting = d.pct == null ? d.secs || 0 : null; if (d.pct != null) j.pct = pct ? pct(d.pct) : 0;
+            const secs = (Date.now() - j.started) / 1000; j.eta = j.pct > 1 ? secs * (100 - j.pct) / j.pct : null; liveUpdate(j); } }; App.on('render-progress', h); });
           await host.renderStart(j.id, args, duration);
           const r = await done; if (!r.ok) throw new Error(j.cancel ? 'Cancelled' : r.error);
         };

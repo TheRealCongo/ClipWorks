@@ -139,68 +139,137 @@ const FX = window.FX = {
     const pass = mode => `convolution=0m='${m}':1m='${m}':2m='${m}':0rdiv=${d}:1rdiv=${d}:2rdiv=${d}:0mode=${mode}:1mode=${mode}:2mode=${mode}`;
     return `${pass('row')},${pass('column')}`;
   },
+  /* A blurred copy B combined back over the picture A, as native filters (a per-pixel blend formula renders at about 15 fps at 1080p):
+     sharpen A + k (A - B), glow A + k B, mist A + k (screen(A, B) - A), each clipped to 0..255. Graph lines; out is the output label. */
+  combine(kind, A, B, k, out) {
+    const D = x => Number(x).toFixed(6);
+    if (kind === 'mist') return [`[${A}]split=2[${out}_a][${out}_b]`, `[${out}_b][${B}]blend=all_mode=screen[${out}_s]`, `[${out}_a][${out}_s]mix=inputs=2:weights=${D(1 - k)}|${D(k)}:scale=1[${out}]`];
+    return [`[${A}][${B}]mix=inputs=2:weights=${kind === 'sharpen' ? `${D(1 + k)}|${D(-k)}` : `1|${D(k)}`}:scale=1[${out}]`];
+  },
   newFx(type) { return { id: uid('fx_'), type, on: true, p: Object.fromEntries(FX.LIST[type].params.map(([k, , , , def]) => [k, def])) }; },
   active: (c, noKeys) => ((c && c.fx) || []).filter(e => e.on !== false && FX.LIST[e.type] && !(noKeys && FX.LIST[e.type].key)), // keys need a clip with something under it
   /* The effects on label inL (gbrp, w x h) as ffmpeg filters; returns the output label (gbrap when a key made a matte).
-     t0: the clip's own time at the label's first frame, for the time-based effects. */
-  graph(graph, inL, list, w, h, tag, t0 = 0) {
+     t0: the clip's own time at the label's first frame, for the time-based effects; rate: { fps, frames } of the label's stream
+     (frames from its first, at constant rate), for the effects that set a value per frame.
+     Every effect is native filters on the full frame: a per-pixel expression (geq) on every frame renders at well under 1 fps at
+     1080p. geq only makes stills once (masks, sampling maps) or tiny frames. Sampling keeps the old geq maths: bilinear with the
+     coordinates clamped to the frame (perspective does both), or the nearest pixel where the old mapping was (remap). */
+  graph(graph, inL, list, w, h, tag, t0 = 0, rate = {}) {
     const D = x => Number(x).toFixed(6); let cur = inL, n = 0; const L = () => `${tag}_${n++}`;
-    const N = x => `(${D(x)})`, T = `(T+${D(t0)})`, R8 = x => `clip((${x})+0.5,0,255)`; // geq and blend truncate, so +0.5 rounds as the viewer does
-    const at = (c, x, y) => `${c}(clip(${x},0,W-1),clip(${y},0,H-1))`, Y8 = '(0.2126*r(X,Y)+0.7152*g(X,Y)+0.0722*b(X,Y))', mattes = [];
-    const avg = (c, pts) => `(${pts.map(([x, y]) => at(c, x, y)).join('+')})/${pts.length}`, ii = Array.from({ length: 24 }, (_, i) => i / 23);
-    const per = ex => `geq=r='${ex('r')}':g='${ex('g')}':b='${ex('b')}'`; // one expression per channel; ex(c) gives that channel's
+    const N = x => `(${D(x)})`, R8 = x => `clip((${x})+0.5,0,255)`; // geq, lut and blend truncate, so +0.5 rounds as the viewer does
+    const mattes = [], ii = Array.from({ length: 24 }, (_, i) => i / 23);
+    const fps = rate.fps || 60, nf = Math.max(1, rate.frames || 0), ct = `(t+${D(t0)})`; // ct: the clip's time in filters whose time variable is t
+    const lbl = k => Array.from({ length: k }, L), pins = a => a.map(x => `[${x}]`).join('');
+    // a still made once (mask or sampling map), held for the whole clip by the filter that takes it (repeatlast / remap)
+    const still = (fmt, ex) => `color=black:s=${w}x${h}:r=1:d=1,format=${fmt},geq=lum='${ex}'`;
+    // an affine map f(x, y) -> source position (pixel index coordinates) as perspective: bilinear, clamped at the edges like geq
+    const warp = f => { const c = [f(0, 0), f(w, 0), f(0, h), f(w, h)].map(([x, y]) => [D(x), D(y)]);
+      return `perspective=x0=${c[0][0]}:y0=${c[0][1]}:x1=${c[1][0]}:y1=${c[1][1]}:x2=${c[2][0]}:y2=${c[2][1]}:x3=${c[3][0]}:y3=${c[3][1]}:interpolation=linear:sense=source`; };
+    const avgOf = (src, maps, out) => { const a = lbl(maps.length), b = lbl(maps.length); // the mean of affine copies (the old 24-sample blurs)
+      graph.push(`[${src}]split=${maps.length}${pins(a)}`, ...maps.map((f, i) => `[${a[i]}]${warp(f)}[${b[i]}]`), `${pins(b)}mix=inputs=${maps.length}[${out}]`); };
+    // sampling through two still maps (gray16) of source positions: remap takes the nearest pixel, so for a smooth warp it reads a 2x
+    // bilinear upscale (source position s is upscale pixel 2s + 0.5: within a quarter pixel of the old bilinear sample). fx, fy: the
+    // source position (clamped to the frame here, as the old sampling did); outside: a condition that makes the pixel black instead
+    const remapS = (src, fx, fy, out, outside) => { const [xm, ym, up] = lbl(3), m2 = (v, n) => `${outside ? `if(${outside},65535,` : ''}floor(2*clip(${v},0,${n}-1)+1)${outside ? ')' : ''}`;
+      graph.push(`${still('gray16le', m2(fx, 'W'))}[${xm}]`, `${still('gray16le', m2(fy, 'H'))}[${ym}]`, `[${src}]scale=${2 * w}:${2 * h}:flags=bilinear[${up}]`, `[${up}][${xm}][${ym}]remap[${out}]`); };
+    // luma (Rec.709) in all three channels at 16 bits, so thresholds and big gains see it unrounded; lutrgb's val is then 257 x the 8-bit luma.
+    // Bit depths change through zscale: it is exact (x 257, rounded back), where the default conversion maps 255 to 65267 and 1 to 240
+    const luma16 = `zscale=dither=none,format=gbrp16le,colorchannelmixer=${['r', 'g', 'b'].map(c => `${c}r=0.2126:${c}g=0.7152:${c}b=0.0722`).join(':')}`;
+    const mixBack = (src, chain, a, out) => { if (a >= 1) return graph.push(`[${src}]${chain}[${out}]`); const [x, y, z] = lbl(3); // the effect at amount a over the picture
+      graph.push(`[${src}]split=2[${x}][${y}]`, `[${y}]${chain}[${z}]`, `[${z}][${x}]blend=all_mode=normal:all_opacity=${D(Math.max(0, a))}[${out}]`); };
+    const lut16 = f => `lutrgb=r='${f(0)}':g='${f(1)}':b='${f(2)}',zscale=dither=none,format=gbrp`; // f(channel: 0 r, 1 g, 2 b), back to 8 bits
+    // per-frame commands for sendcmd: one interval per frame of the stream (times are the stream's own), cmd(clip time) -> commands
+    const perFrame = cmd => Array.from({ length: nf }, (_, k) => `${k ? D((k - 0.5) / fps) : '0'} ${cmd(t0 + k / fps)}`).join(';');
     for (const e of list) {
       const p = e.p, o = L();
       if (e.type === 'gblur') { const s = FX.sigma(p.radius, h); graph.push(s > 0.3 ? `[${cur}]${FX.blurF(s)}[${o}]` : `[${cur}]null[${o}]`); }
       else if (e.type === 'sharpen' || e.type === 'glow') {
         const a = L(), b = L(), bl = L(), s = Math.max(0.3, FX.sigma(p.radius, h)); graph.push(`[${cur}]split=2[${a}][${b}]`); let src = b;
         if (e.type === 'glow') { src = L(); const t = `clip((val/255-${D(p.threshold)})/${D(Math.max(1e-3, 1 - p.threshold))},0,1)*255`; graph.push(`[${b}]lutrgb=r='${t}':g='${t}':b='${t}'[${src}]`); }
-        graph.push(`[${src}]${FX.blurF(s)}[${bl}]`, `[${a}][${bl}]blend=all_expr='${e.type === 'sharpen' ? `clip(A+${D(p.amount)}*(A-B),0,255)` : `min(255,A+${D(p.amount)}*B)`}'[${o}]`);
+        graph.push(`[${src}]${FX.blurF(s)}[${bl}]`, ...FX.combine(e.type, a, bl, p.amount, o));
       }
-      else if (e.type === 'vignette') { const k = `(st(0,hypot((X/W-0.5)*W/H,Y/H-0.5)/hypot(W/H*0.5,0.5));st(1,clip((ld(0)-${D(p.size)})/${D(Math.max(1e-3, p.soft))},0,1));1-${D(p.amount)}*ld(1)*ld(1)*(3-2*ld(1)))`; graph.push(`[${cur}]${per(c => R8(`${c}(X,Y)*${k}`))}[${o}]`); }
+      else if (e.type === 'vignette') { const k = `(st(0,hypot((X/W-0.5)*W/H,Y/H-0.5)/hypot(W/H*0.5,0.5));st(1,clip((ld(0)-${D(p.size)})/${D(Math.max(1e-3, p.soft))},0,1));1-${D(p.amount)}*ld(1)*ld(1)*(3-2*ld(1)))`, mk = L();
+        graph.push(`${still('gray', R8(`255*${k}`))},format=gbrp[${mk}]`, `[${cur}][${mk}]blend=all_mode=multiply:repeatlast=1[${o}]`); } // the falloff, made once
       else if (e.type === 'grain') graph.push(`[${cur}]noise=alls=${Math.round(p.amount * 255)}:allf=t+u[${o}]`);
-      else if (e.type === 'mosaic') { const B = Math.max(1, Math.round(p.size * h)), hb = Math.floor(B / 2); graph.push(`[${cur}]${per(c => `${c}(min(floor(X/${B})*${B}+${hb},W-1),min(floor(Y/${B})*${B}+${hb},H-1))`)}[${o}]`); }
+      else if (e.type === 'mosaic') { const B = Math.max(1, Math.round(p.size * h)), hb = Math.floor(B / 2); const [xm, ym] = lbl(2); // each block's centre pixel: whole pixels, so remap reads the picture itself
+        graph.push(`${still('gray16le', `min(floor(X/${B})*${B}+${hb},W-1)`)}[${xm}]`, `${still('gray16le', `min(floor(Y/${B})*${B}+${hb},H-1)`)}[${ym}]`, `[${cur}][${xm}][${ym}]remap[${o}]`); }
       else if (e.type === 'mirror') { const a = L(), b = L(), l = L(), r = L();
         graph.push(`[${cur}]split=2[${a}][${b}]`, p.axis < 0.5 ? `[${a}]crop=${w / 2}:${h}:0:0[${l}]` : `[${a}]crop=${w}:${h / 2}:0:0[${l}]`, p.axis < 0.5 ? `[${b}]crop=${w / 2}:${h}:0:0,hflip[${r}]` : `[${b}]crop=${w}:${h / 2}:0:0,vflip[${r}]`, `[${l}][${r}]${p.axis < 0.5 ? 'hstack' : 'vstack'}[${o}]`); }
-      else if (e.type === 'lens') { const sx = `(W/2+(X-W/2)*(1+${D(p.k)}*((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2))/((W/2)*(W/2)+(H/2)*(H/2))))`, sy = `(H/2+(Y-H/2)*(1+${D(p.k)}*((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2))/((W/2)*(W/2)+(H/2)*(H/2))))`;
-        graph.push(`[${cur}]${per(c => R8(`${c}(${sx},${sy})*between(${sx},0,W-1)*between(${sy},0,H-1)`))}[${o}]`); }
-      else if (e.type === 'aberration') graph.push(`[${cur}]geq=r='r(W/2+(X-W/2)*(1+${D(p.amount)}),H/2+(Y-H/2)*(1+${D(p.amount)}))':g='g(X,Y)':b='b(W/2+(X-W/2)*(1-${D(p.amount)}),H/2+(Y-H/2)*(1-${D(p.amount)}))'[${o}]`);
+      else if (e.type === 'lens') { // centre + d (1 + k r^2 / half-diagonal^2), black outside (lenscorrection has the maths, but its bilinear
+        // sampling sits 31.6 dB from the old render's, further than its nearest at 33.5; the 2x remap is 40+)
+        const f = `(1+${D(p.k)}*((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2))/((W/2)*(W/2)+(H/2)*(H/2)))`, sx = `(W/2+(X-W/2)*${f})`, sy = `(H/2+(Y-H/2)*${f})`;
+        remapS(cur, sx, sy, o, `1-between(${sx},0,W-1)*between(${sy},0,H-1)`); }
+      else if (e.type === 'aberration') { // red sampled at centre + d (1 + amount), blue at centre + d (1 - amount): each plane scaled about the centre
+        const [r, g, b, r2, b2] = lbl(5), sc = s => (x, y) => [w / 2 + (x - w / 2) * s, h / 2 + (y - h / 2) * s];
+        graph.push(`[${cur}]extractplanes=r+g+b[${r}][${g}][${b}]`, `[${r}]${warp(sc(1 + p.amount))}[${r2}]`, `[${b}]${warp(sc(1 - p.amount))}[${b2}]`,
+          `[${g}][${b2}][${r2}]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp[${o}]`); } // gbrp planes are G, B, R
       else if (e.type === 'edges') graph.push(`[${cur}]sobel=planes=7:scale=${D(p.amount)}[${o}]`);
       else if (e.type === 'emboss') { const m = '-2 -1 0 -1 1 1 0 1 2'; graph.push(`[${cur}]convolution=0m='${m}':1m='${m}':2m='${m}':0rdiv=1:1rdiv=1:2rdiv=1[${o}]`); }
       else if (e.type === 'invert') graph.push(`[${cur}]negate[${o}]`);
       else if (e.type === 'posterize') { const t = `min(floor(val/255*${p.levels}),${p.levels - 1})*255/${p.levels - 1}`; graph.push(`[${cur}]lutrgb=r='${t}':g='${t}':b='${t}'[${o}]`); }
-      else if (e.type === 'dirblur') { const a = e.p.angle * Math.PI / 180, ln = p.length * h; graph.push(`[${cur}]${per(c => R8(avg(c, ii.map(u => [`X+${N(ln * Math.cos(a) * (u - 0.5))}`, `Y+${N(ln * Math.sin(a) * (u - 0.5))}`]))))}[${o}]`); }
-      else if (e.type === 'zoomblur') { const cx = p.cx * w, cy = p.cy * h; graph.push(`[${cur}]${per(c => R8(avg(c, ii.map(u => [`${D(cx)}+(X+0.5-${D(cx)})*${N(1 - p.amount * u)}-0.5`, `${D(cy)}+(Y+0.5-${D(cy)})*${N(1 - p.amount * u)}-0.5`]))))}[${o}]`); }
-      else if (e.type === 'spinblur') { const cx = p.cx * w, cy = p.cy * h, px = `(X+0.5-${D(cx)})`, py = `(Y+0.5-${D(cy)})`;
-        graph.push(`[${cur}]${per(c => R8(avg(c, ii.map(u => { const t = p.angle * Math.PI / 180 * (u - 0.5), cs = N(Math.cos(t)), sn = N(Math.sin(t)); return [`${D(cx)}+${px}*${cs}-${py}*${sn}-0.5`, `${D(cy)}+${px}*${sn}+${py}*${cs}-0.5`]; }))))}[${o}]`); }
-      else if (e.type === 'tiltshift' || e.type === 'mist') { // a blurred copy mixed back: by distance from the focus band, or screened (mist)
-        const a = L(), b = L(), bl = L(), s = Math.max(0.3, FX.sigma(p.radius, h)), m = `(st(0,clip((abs((Y+0.5)/H-${D(p.center)})-${D(p.focus)})/${D(Math.max(1e-3, p.soft))},0,1));ld(0)*ld(0)*(3-2*ld(0)))`;
-        graph.push(`[${cur}]split=2[${a}][${b}]`, `[${b}]${FX.blurF(s)}[${bl}]`, `[${a}][${bl}]blend=all_expr='${R8(e.type === 'mist' ? `A+${D(p.amount)}*((255-(255-A)*(255-B)/255)-A)` : `A+(B-A)*${m}`)}'[${o}]`); }
-      else if (e.type === 'halation') { // highlights (by luma) blurred, added back in a warm tint; blend's planes are G, B, R
-        const a = L(), b = L(), th = L(), bl = L(), s = Math.max(0.3, FX.sigma(p.radius, h)), k = R8(`255*clip((${Y8}/255-${D(p.threshold)})/${D(Math.max(1e-3, 1 - p.threshold))},0,1)`), H3 = FX.HALO;
-        graph.push(`[${cur}]split=2[${a}][${b}]`, `[${b}]geq=r='${k}':g='${k}':b='${k}'[${th}]`, `[${th}]${FX.blurF(s)}[${bl}]`,
-          `[${a}][${bl}]blend=c0_expr='${R8(`A+${D(p.amount * H3[1])}*B`)}':c1_expr='${R8(`A+${D(p.amount * H3[2])}*B`)}':c2_expr='${R8(`A+${D(p.amount * H3[0])}*B`)}'[${o}]`); }
-      else if (e.type === 'scanlines') graph.push(`[${cur}]${per(c => R8(`${c}(X,Y)*(1-${D(p.amount)}*(0.5-0.5*cos(2*PI*(Y+0.5)/${D(Math.max(p.size * h, 1))})))`))}[${o}]`);
-      else if (e.type === 'glitch') { const k = p.speed > 0 ? `floor(${T}*${D(p.speed)}+0.000001)` : '0', b = `floor((Y+0.5)/H*${D(p.bands)})`;
-        const on = `gte(abs(sin(${b}*1.7+${k}*2.3)*sin(${b}*0.83-${k}*1.37+0.5)),${D(1 - p.amount)})`, off = `(${on}*sin(${b}*3.1+${k}*0.7)*${D(p.amount * 0.08)}*W)`, sp = `(${on}*${D(p.amount * 0.01)}*W)`;
-        graph.push(`[${cur}]geq=r='${R8(at('r', `X+${off}+${sp}`, 'Y'))}':g='${R8(at('g', `X+${off}`, 'Y'))}':b='${R8(at('b', `X+${off}-${sp}`, 'Y'))}'[${o}]`); }
+      // the three motion blurs: the mean of 24 samples along a line, a zoom or an arc, as 24 affine copies
+      else if (e.type === 'dirblur') { const a = e.p.angle * Math.PI / 180, ln = p.length * h; avgOf(cur, ii.map(u => (x, y) => [x + ln * Math.cos(a) * (u - 0.5), y + ln * Math.sin(a) * (u - 0.5)]), o); }
+      else if (e.type === 'zoomblur') { const cx = p.cx * w, cy = p.cy * h; avgOf(cur, ii.map(u => { const s = 1 - p.amount * u; return (x, y) => [cx + (x + 0.5 - cx) * s - 0.5, cy + (y + 0.5 - cy) * s - 0.5]; }), o); }
+      else if (e.type === 'spinblur') { const cx = p.cx * w, cy = p.cy * h;
+        avgOf(cur, ii.map(u => { const t = p.angle * Math.PI / 180 * (u - 0.5), cs = Math.cos(t), sn = Math.sin(t); return (x, y) => { const px = x + 0.5 - cx, py = y + 0.5 - cy; return [cx + px * cs - py * sn - 0.5, cy + px * sn + py * cs - 0.5]; }; }), o); }
+      else if (e.type === 'mist') { const a = L(), b = L(), bl = L(), s = Math.max(0.3, FX.sigma(p.radius, h)); // a blurred copy screened back by amount
+        graph.push(`[${cur}]split=2[${a}][${b}]`, `[${b}]${FX.blurF(s)}[${bl}]`, ...FX.combine('mist', a, bl, p.amount, o)); }
+      else if (e.type === 'tiltshift') { // a blurred copy mixed back by distance from the focus band: maskedmerge with the band's mask, made once
+        const [a, b, bl, mk] = lbl(4), s = Math.max(0.3, FX.sigma(p.radius, h)), m = `(st(0,clip((abs((Y+0.5)/H-${D(p.center)})-${D(p.focus)})/${D(Math.max(1e-3, p.soft))},0,1));ld(0)*ld(0)*(3-2*ld(0)))`;
+        graph.push(`[${cur}]split=2[${a}][${b}]`, `[${b}]${FX.blurF(s)}[${bl}]`, `${still('gray', R8(`255*${m}`))},format=gbrp[${mk}]`, `[${a}][${bl}][${mk}]maskedmerge[${o}]`); }
+      else if (e.type === 'halation') { // highlights (by luma) blurred, added back in a warm tint: the mask is grey, so one plane is blurred, then
+        // tinted per channel and added (all native; the add clips at white as the old expression did)
+        const [a, b, bl] = lbl(3), s = Math.max(0.3, FX.sigma(p.radius, h)), H3 = FX.HALO, k = H3.map(v => D(p.amount * v));
+        graph.push(`[${cur}]split=2[${a}][${b}]`, `[${b}]${luma16},${lut16(() => `65535*clip((val/65535-${D(p.threshold)})/${D(Math.max(1e-3, 1 - p.threshold))},0,1)`)},extractplanes=g,${FX.blurF(s)},split=3[${bl}_0][${bl}_1][${bl}_2]`,
+          `[${bl}_0][${bl}_1][${bl}_2]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp,colorchannelmixer=rr=${k[0]}:gg=${k[1]}:bb=${k[2]}[${bl}]`,
+          `[${a}][${bl}]blend=all_mode=addition[${o}]`); }
+      else if (e.type === 'scanlines') { const mk = L(); // the line pattern, made once
+        graph.push(`${still('gray', R8(`255*(1-${D(p.amount)}*(0.5-0.5*cos(2*PI*(Y+0.5)/${D(Math.max(p.size * h, 1))})))`))},format=gbrp[${mk}]`, `[${cur}][${mk}]blend=all_mode=multiply:repeatlast=1[${o}]`); }
+      else if (e.type === 'glitch') { // each row band (rows with the same floor((y+0.5)/h*bands)) cut out with its own shift for this step: a crop
+        // whose x is an expression of time, on a frame padded with its edge pixels (the old sampling clamped there), per plane (red and blue split)
+        const k = p.speed > 0 ? `floor(${ct}*${D(p.speed)}+0.000001)` : '0', P = Math.ceil(p.amount * 0.09 * w) + 2, rows = [];
+        for (let y = 0; y < h; y++) { const b = Math.floor((y + 0.5) / h * p.bands); if (rows.length && rows[rows.length - 1].b === b) rows[rows.length - 1].n++; else rows.push({ b, y, n: 1 }); }
+        const [pr, pg, pb] = lbl(3);
+        graph.push(`[${cur}]pad=${w + 2 * P}:${h}:${P}:0,fillborders=left=${P}:right=${P}:mode=smear,extractplanes=r+g+b[${pr}][${pg}][${pb}]`);
+        const plane = (src, side) => { const a = lbl(rows.length), b = lbl(rows.length), out = L(); graph.push(`[${src}]split=${rows.length}${pins(a)}`);
+          rows.forEach((r, i) => { const on = `gte(abs(sin(${r.b}*1.7+${k}*2.3)*sin(${r.b}*0.83-${k}*1.37+0.5)),${D(1 - p.amount)})`;
+            graph.push(`[${a[i]}]crop=${w}:${r.n}:'${P}+floor(${on}*(sin(${r.b}*3.1+${k}*0.7)*${D(p.amount * 0.08 * w)}+${side}*${D(p.amount * 0.01 * w)})+0.5)':${r.y}[${b[i]}]`); });
+          graph.push(`${pins(b)}vstack=inputs=${rows.length}[${out}]`); return out; };
+        const R = plane(pr, 1), G = plane(pg, 0), B = plane(pb, -1);
+        graph.push(`[${G}][${B}][${R}]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp[${o}]`); }
       else if (e.type === 'kaleido') { const seg = 2 * Math.PI / Math.max(1, p.segments), A = p.angle * Math.PI / 180, px = '(X+0.5-W/2)', py = '(Y+0.5-H/2)';
-        const th = `(st(0,mod(atan2(${py},${px})-${N(A)},${D(seg)}));if(gt(ld(0),${D(seg / 2)}),${D(seg)}-ld(0),ld(0))+${N(A)})`;
-        graph.push(`[${cur}]${per(c => R8(at(c, `W/2+hypot(${px},${py})*cos(${th})-0.5`, `H/2+hypot(${px},${py})*sin(${th})-0.5`)))}[${o}]`); }
-      else if (e.type === 'ripple') { const px = '(X+0.5-W/2)', py = '(Y+0.5-H/2)', rr = `hypot(${px},${py})`, k = `(1+${D(p.amp * h)}*sin(2*PI*(${rr}/${D(Math.max(p.wave * h, 1))}-${D(p.speed)}*${T}))/max(${rr},0.000001))`;
-        graph.push(`[${cur}]${per(c => R8(at(c, `W/2+${px}*${k}-0.5`, `H/2+${py}*${k}-0.5`)))}[${o}]`); }
-      else if (e.type === 'duotone') { const hi = FX.hsl(p.light, 0.8, 0.75), lo = FX.hsl(p.dark, 0.8, 0.22), I = c => 'rgb'.indexOf(c);
-        graph.push(`[${cur}]${per(c => R8(`${c}(X,Y)+(${D(255 * lo[I(c)])}+${N(hi[I(c)] - lo[I(c)])}*${Y8}-${c}(X,Y))*${D(p.amount)}`))}[${o}]`); }
-      else if (e.type === 'bw') graph.push(`[${cur}]${per(c => R8(`${c}(X,Y)+(${Y8}-${c}(X,Y))*${D(p.amount)}`))}[${o}]`);
-      else if (e.type === 'sepia') { const M = { r: [0.393, 0.769, 0.189], g: [0.349, 0.686, 0.168], b: [0.272, 0.534, 0.131] };
-        graph.push(`[${cur}]${per(c => R8(`${c}(X,Y)+(min(255,${M[c][0]}*r(X,Y)+${M[c][1]}*g(X,Y)+${M[c][2]}*b(X,Y))-${c}(X,Y))*${D(p.amount)}`))}[${o}]`); }
-      else if (e.type === 'tint') { const u = FX.uni(e, 0).p; graph.push(`[${cur}]${per(c => R8(`${c}(X,Y)+(min(255,${Y8}*${D(u['rgb'.indexOf(c)])})-${c}(X,Y))*${D(p.amount)}`))}[${o}]`); }
-      else if (e.type === 'threshold') graph.push(`[${cur}]${per(() => `255*gte(${Y8}/255,${D(p.level)})`)}[${o}]`);
-      else if (e.type === 'solarize') graph.push(`[${cur}]${per(c => `if(gte(${c}(X,Y)/255,${D(p.threshold)}),255-${c}(X,Y),${c}(X,Y))`)}[${o}]`);
-      else if (e.type === 'shake') { const z = D(FX.shakeZoom(p)), rot = `(${D(p.rotation * Math.PI / 180)}*(${FX.sinesX(FX.SHAKE.r, p.speed, T)}))`, dx = `(${D(p.amount)}*H*(${FX.sinesX(FX.SHAKE.x, p.speed, T)}))`, dy = `(${D(p.amount)}*H*(${FX.sinesX(FX.SHAKE.y, p.speed, T)}))`;
-        const ux = `((X+0.5-W/2)/${z})`, uy = `((Y+0.5-H/2)/${z})`;
-        graph.push(`[${cur}]${per(c => R8(at(c, `W/2+${ux}*cos(${rot})+${uy}*sin(${rot})-${dx}-0.5`, `H/2-${ux}*sin(${rot})+${uy}*cos(${rot})-${dy}-0.5`)))}[${o}]`); }
-      else if (e.type === 'flicker') graph.push(`[${cur}]${per(c => R8(`${c}(X,Y)*(1+${D(p.amount)}*(${FX.sinesX(FX.FLICK, p.speed, T)}))`))}[${o}]`);
+        const th = `(st(0,mod(atan2(${py},${px})-${N(A)},${D(seg)}));if(gt(ld(0),${D(seg / 2)}),${D(seg)}-ld(0),ld(0))+${N(A)})`; // a fixed mapping: two maps made once
+        remapS(cur, `W/2+hypot(${px},${py})*cos(${th})-0.5`, `H/2+hypot(${px},${py})*sin(${th})-0.5`, o); }
+      else if (e.type === 'ripple') { // samples at p + A p/r sin(2 pi (r/wave - speed t)) = p + cos(b) S - sin(b) C, b = 2 pi speed t, with S and C fixed maps (sin and
+        // cos of 2 pi r/wave): per axis the maps are made once and mixed per frame (weights set per frame), then remap reads the picture padded
+        // with its edges and upscaled 2x (as remapS); the maps hold F x the upscale position, F as large as 16 bits allow
+        const A = p.amp * h, lam = Math.max(p.wave * h, 1), m = Math.ceil(A) + 2, px = '(X+0.5-W/2)', py = '(Y+0.5-H/2)', r = `hypot(${px},${py})`, rq = `max(${r},0.000001)`;
+        const [pd, mx, my] = lbl(3), id = L(), F = Math.min(16, Math.floor(60000 / (2 * (Math.max(w, h) + 2 * m) + 2)));
+        graph.push(`[${cur}]pad=${w + 2 * m}:${h + 2 * m}:${m}:${m},fillborders=left=${m}:right=${m}:top=${m}:bottom=${m}:mode=smear,scale=${2 * (w + 2 * m)}:${2 * (h + 2 * m)}:flags=bilinear[${pd}]`);
+        const axis = (pv, base, out, nm) => { const [b0, b1, s, c, k] = lbl(5);
+          const wts = tt => { const bb = 2 * Math.PI * p.speed * tt; return `mix@${id}${nm} weights ${D(1)}|${D(Math.cos(bb))}|${D(-Math.sin(bb))}|${D(Math.sin(bb) - Math.cos(bb))}`; };
+          graph.push(`${still('gray16le', `${F}*(2*(${base}+${m})+1)`)}[${b0}]`, `[${b0}]loop=loop=${nf - 1}:size=1:start=0,settb=AVTB,setpts=N/${fps}/TB,sendcmd=c='${perFrame(wts)}'[${b1}]`,
+            `${still('gray16le', `32768+${2 * F}*${D(A)}*${pv}/${rq}*sin(2*PI*${r}/${D(lam)})+0.5`)}[${s}]`, `${still('gray16le', `32768+${2 * F}*${D(A)}*${pv}/${rq}*cos(2*PI*${r}/${D(lam)})+0.5`)}[${c}]`,
+            `${still('gray16le', '32768')}[${k}]`, `[${b1}][${s}][${c}][${k}]mix@${id}${nm}=inputs=4:weights=1|1|0|-1:scale=${D(1 / F)}:duration=first[${out}]`); };
+        axis(px, 'X', mx, 'x'); axis(py, 'Y', my, 'y'); graph.push(`[${pd}][${mx}][${my}]remap[${o}]`); }
+      // colour: matrices and tables; anything of luma goes through 16 bits, then mixed back over the picture by amount
+      else if (e.type === 'duotone') { const hi = FX.hsl(p.light, 0.8, 0.75), lo = FX.hsl(p.dark, 0.8, 0.22);
+        mixBack(cur, `${luma16},${lut16(i => `${D(65535 * lo[i])}+${N(hi[i] - lo[i])}*val`)}`, p.amount, o); }
+      else if (e.type === 'bw') { const M = [0, 1, 2].map(r => [0.2126, 0.7152, 0.0722].map((k, c) => (r === c ? 1 - p.amount : 0) + p.amount * k));
+        graph.push(`[${cur}]colorchannelmixer=${['r', 'g', 'b'].map((r, i) => ['r', 'g', 'b'].map((c, j) => `${r}${c}=${D(M[i][j])}`).join(':')).join(':')}[${o}]`); }
+      else if (e.type === 'sepia') { const M = [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]]; // the matrix clips at white, as min(255, ...) did
+        mixBack(cur, `colorchannelmixer=${['r', 'g', 'b'].map((r, i) => ['r', 'g', 'b'].map((c, j) => `${r}${c}=${M[i][j]}`).join(':')).join(':')}`, p.amount, o); }
+      else if (e.type === 'tint') { const u = FX.uni(e, 0).p; mixBack(cur, `${luma16},${lut16(i => `min(65535,val*${D(u[i])})`)}`, p.amount, o); }
+      else if (e.type === 'threshold') graph.push(`[${cur}]${luma16},${lut16(() => `65535*gte(val/65535,${D(p.level)})`)}[${o}]`);
+      else if (e.type === 'solarize') { const t = `if(gte(val/255,${D(p.threshold)}),255-val,val)`; graph.push(`[${cur}]lutrgb=r='${t}':g='${t}':b='${t}'[${o}]`); }
+      else if (e.type === 'shake') { // zoom, rotation and drift as one affine map per frame (perspective evaluated per frame; its in counts frames from 1)
+        const z = FX.shakeZoom(p), tv = `((in-1)/${D(fps)}+${D(t0)})`, rot = `(${D(p.rotation * Math.PI / 180)}*(${FX.sinesX(FX.SHAKE.r, p.speed, tv)}))`;
+        const dx = `(${D(p.amount * h)}*(${FX.sinesX(FX.SHAKE.x, p.speed, tv)}))`, dy = `(${D(p.amount * h)}*(${FX.sinesX(FX.SHAKE.y, p.speed, tv)}))`;
+        const at = (x, y) => { const ux = D((x + 0.5 - w / 2) / z), uy = D((y + 0.5 - h / 2) / z); return [`${D(w / 2 - 0.5)}+${ux}*cos(${rot})+${uy}*sin(${rot})-${dx}`, `${D(h / 2 - 0.5)}-${ux}*sin(${rot})+${uy}*cos(${rot})-${dy}`]; };
+        const c = [at(0, 0), at(w, 0), at(0, h), at(w, h)];
+        graph.push(`[${cur}]perspective=${c.map(([x, y], i) => `x${i}='${x}':y${i}='${y}'`).join(':')}:interpolation=linear:sense=source:eval=frame[${o}]`); }
+      else if (e.type === 'flicker') { const id = `colorchannelmixer@${o}`; // the gain set per frame
+        graph.push(`[${cur}]sendcmd=c='${perFrame(tt => { const g = D(1 + p.amount * FX.sines(FX.FLICK, p.speed, tt)); return `${id} rr ${g},${id} gg ${g},${id} bb ${g}`; })}',${id}[${o}]`); }
       else if (e.type === 'flash') { // per frame, the viewer's own gain (FX.flashGain) as a native gain switched on for that frame only;
         // colorchannelmixer stops at 2, so two in a row each take the square root (clipping at white makes that one gain up to 4)
         const fps = p.fps || 60, n = Math.round(p.dur * fps), ks = [...new Set([...Array(n).keys()].filter(k => k < 12 || k >= n - 12))], ch = [];
@@ -251,20 +320,30 @@ const FX = window.FX = {
         graph.push(`color=black:s=${w}x${h}:r=1:d=1,format=gray,geq=lum='st(0,hypot(X+0.5-W/2,Y+0.5-H/2));255*(1-0.14*${ss(0.4 * hd, 0.8 * hd)})*(1-${D(1 - p.corner)}*${ss(R0, R1)})',format=gbrp[${mk}]`);
         graph.push(`[${cm}][${mk}]blend=all_mode=multiply:repeatlast=1[${o}]`); }
       else if (FX.LIST[e.type].key) { // the matte (kept for the end, as alpha); the picture goes on, for a chroma key without the key colour's spill
-        const a = L(), b = L(), mk = L(), Yl = `${Y8}/255`; let m;
-        if (e.type === 'chromakey') { const K = FX.keyChroma(p.hue), kn = Math.max(Math.hypot(K[0], K[1]), 1e-4), kh = [K[0] / kn, K[1] / kn], ch = `st(1,${Yl});st(2,(b(X,Y)/255-ld(1))/1.8556);st(3,(r(X,Y)/255-ld(1))/1.5748)`;
-          m = `${ch};st(0,clip((hypot(ld(2)-${N(K[0])},ld(3)-${N(K[1])})/${D(kn)}-${D(p.tolerance)})/${D(Math.max(1e-3, p.soft))},0,1));255*ld(0)*ld(0)*(3-2*ld(0))`;
-          if (p.spill > 0) { const q = `${ch};st(4,max(ld(2)*${N(kh[0])}+ld(3)*${N(kh[1])},0)*${D(p.spill)});st(2,ld(2)-ld(4)*${N(kh[0])});st(3,ld(3)-ld(4)*${N(kh[1])})`;
-            graph.push(`[${cur}]split=2[${a}][${b}]`, `[${a}]geq=r='${R8(`${q};255*(ld(1)+1.5748*ld(3))`)}':g='${R8(`${q};255*(ld(1)-0.2126*(ld(1)+1.5748*ld(3))-0.0722*(ld(1)+1.8556*ld(2)))/0.7152`)}':b='${R8(`${q};255*(ld(1)+1.8556*ld(2))`)}'[${o}]`); }
-          else graph.push(`[${cur}]split=2[${a}][${b}]`, `[${a}]null[${o}]`); }
-        else { m = `st(0,clip((${Yl}-${D(p.level)})/${D(Math.max(1e-3, p.soft))},0,1));st(0,ld(0)*ld(0)*(3-2*ld(0)));255*${p.invert > 0.5 ? '(1-ld(0))' : 'ld(0)'}`; graph.push(`[${cur}]split=2[${a}][${b}]`, `[${a}]null[${o}]`); }
-        graph.push(`[${b}]geq=r='0':g='${R8(m)}':b='0',extractplanes=g[${mk}]`); mattes.push(mk); }
-      else if (e.type === 'blanking') { const vis = w / h > p.aspect ? `lte(abs(X/W-0.5)*W/H,${D(p.aspect / 2)})` : `lte(abs(Y/H-0.5),${D(w / h / p.aspect / 2)})`; graph.push(`[${cur}]${per(c => `${c}(X,Y)*${vis}`)}[${o}]`); }
+        const [a, b, mk] = lbl(3); graph.push(`[${cur}]split=2[${a}][${b}]`);
+        if (e.type === 'chromakey') { // (Cb, Cr) + 0.5 at 10 bits (the alpha term is the offset), the matte as a table of both; the spill as a table of each channel and the spill amount
+          const K = FX.keyChroma(p.hue), kn = Math.max(Math.hypot(K[0], K[1]), 1e-4), kh = [K[0] / kn, K[1] / kn], w3 = [0.2126, 0.7152, 0.0722];
+          const cb = [-w3[0] / 1.8556, -w3[1] / 1.8556, (1 - w3[2]) / 1.8556], cr = [(1 - w3[0]) / 1.5748, -w3[1] / 1.5748, -w3[2] / 1.5748], [x, y, yy] = lbl(3);
+          graph.push(`[${b}]zscale=dither=none,format=gbrap16le,colorchannelmixer=gr=${D(cb[0])}:gg=${D(cb[1])}:gb=${D(cb[2])}:ga=0.5:br=${D(cr[0])}:bg=${D(cr[1])}:bb=${D(cr[2])}:ba=0.5,zscale=dither=none,format=gbrap10le,split=2[${x}][${y}]`,
+            `[${y}]shuffleplanes=map0=1[${yy}]`, `[${x}][${yy}]lut2=c0='st(0,clip((hypot(x/1023-0.5-${N(K[0])},y/1023-0.5-${N(K[1])})/${D(kn)}-${D(p.tolerance)})/${D(Math.max(1e-3, p.soft))},0,1));${R8('255*ld(0)*ld(0)*(3-2*ld(0))')}':c1=0:c2=0:c3=0:d=8,extractplanes=g[${mk}]`);
+          if (p.spill > 0) { const dv = [0, 1, 2].map(j => cb[j] * kh[0] + cr[j] * kh[1]), sp = p.spill * 255, [pa, ds] = lbl(2); // max(Cb kh0 + Cr kh1, 0): negatives clip at 0
+            const v = { 2: -1.5748 * kh[1], 1: -1.8556 * kh[0], 0: (0.2126 * 1.5748 * kh[1] + 0.0722 * 1.8556 * kh[0]) / 0.7152 }; // the change per unit, by plane (G, B, R)
+            graph.push(`[${a}]split=2[${pa}][${ds}_s]`, `[${ds}_s]zscale=dither=none,format=gbrp16le,colorchannelmixer=${['r', 'g', 'b'].map(r => ['r', 'g', 'b'].map((c, j) => `${r}${c}=${D(dv[j])}`).join(':')).join(':')},zscale=dither=none,format=gbrp10le[${ds}]`,
+              `[${pa}][${ds}]lut2=${[0, 1, 2].map(i => `c${i}='${R8(`x+${N(v[i] * sp)}*y/1023`)}'`).join(':')}:d=8,format=gbrp[${o}]`); }
+          else graph.push(`[${a}]null[${o}]`); }
+        else { const m = `st(0,clip((val/65535-${D(p.level)})/${D(Math.max(1e-3, p.soft))},0,1));st(0,ld(0)*ld(0)*(3-2*ld(0)));65535*${p.invert > 0.5 ? '(1-ld(0))' : 'ld(0)'}`;
+          graph.push(`[${b}]${luma16},${lut16(() => m)},extractplanes=g[${mk}]`, `[${a}]null[${o}]`); }
+        mattes.push(mk); }
+      else if (e.type === 'blanking') { // black bars outside the aspect: the visible part cut out and padded back
+        let x0 = 0, x1 = w, y0 = 0, y1 = h;
+        if (w / h > p.aspect) { while (x0 < w && !(Math.abs(x0 / w - 0.5) * w / h <= p.aspect / 2)) x0++; x1 = x0; while (x1 < w && Math.abs(x1 / w - 0.5) * w / h <= p.aspect / 2) x1++; }
+        else { while (y0 < h && !(Math.abs(y0 / h - 0.5) <= w / h / p.aspect / 2)) y0++; y1 = y0; while (y1 < h && Math.abs(y1 / h - 0.5) <= w / h / p.aspect / 2) y1++; }
+        graph.push(x1 > x0 && y1 > y0 ? `[${cur}]crop=${x1 - x0}:${y1 - y0}:${x0}:${y0},pad=${w}:${h}:${x0}:${y0}:black[${o}]` : `[${cur}]lutrgb=r=0:g=0:b=0[${o}]`); }
       else continue;
       cur = o;
     }
     if (mattes.length) { // the keys' mattes, multiplied, become the clip's alpha
-      let m = mattes[0]; for (const k of mattes.slice(1)) { const mm = L(); graph.push(`[${m}][${k}]blend=all_expr='${R8('A*B/255')}'[${mm}]`); m = mm; }
+      let m = mattes[0]; for (const k of mattes.slice(1)) { const mm = L(); graph.push(`[${m}][${k}]blend=all_mode=multiply[${mm}]`); m = mm; }
       const o = L(); graph.push(`[${cur}][${m}]alphamerge[${o}]`); cur = o; }
     return cur;
   }
